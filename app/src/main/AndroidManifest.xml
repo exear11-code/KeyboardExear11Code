@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
         android:allowBackup="true"
@@ -40,6 +41,16 @@
             android:exported="false"
             android:label="EXEAR AI CONNECTIONS"
             android:parentActivityName=".ui.MainActivity" />
+
+        <activity
+            android:name=".ui.PersonalitiesActivity"
+            android:exported="false"
+            android:label="EXEAR PERSONALITIES"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
+            android:name=".ui.VoicePermissionActivity"
+            android:exported="false" />
 
         <activity
             android:name=".ui.AboutActivity"

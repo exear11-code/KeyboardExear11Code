@@ -20,6 +20,54 @@
         android:orientation="vertical"
         android:paddingBottom="6dp">
 
+        <!-- Cartel EXEAR SMART SUGGESTIONS (ACEPTAR / RECHAZAR) -->
+        <LinearLayout
+            android:id="@+id/smartSuggestionBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/kb_toolbar_bg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="5dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvSmartPhrase"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="Sugerencia inteligente"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/btnSmartAccept"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_key_action_fluent"
+                android:gravity="center"
+                android:paddingHorizontal="9dp"
+                android:text="ACEPTAR"
+                android:textColor="@android:color/white"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnSmartReject"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:background="@drawable/bg_key_special_fluent"
+                android:gravity="center"
+                android:paddingHorizontal="9dp"
+                android:text="RECHAZAR"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
         <!-- Barra superior -->
         <LinearLayout
             android:id="@+id/keyboardToolbar"
@@ -28,7 +76,7 @@
             android:background="@color/kb_toolbar_bg"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="8dp">
+            android:paddingHorizontal="6dp">
 
             <TextView
                 android:id="@+id/tvBrand"
@@ -36,50 +84,72 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
-                android:letterSpacing="0.05"
+                android:letterSpacing="0.04"
                 android:maxLines="1"
-                android:text="EXEAR11-CODE · WIN11"
+                android:text="EXEAR11 · WIN11"
                 android:textColor="@color/kb_key_subtext"
-                android:textSize="11sp"
+                android:textSize="10.5sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnTopPersonality"
+                android:layout_width="wrap_content"
+                android:layout_height="24dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_key_special_fluent"
+                android:gravity="center"
+                android:paddingHorizontal="8dp"
+                android:text="💬"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/btnTopMic"
+                android:layout_width="wrap_content"
+                android:layout_height="24dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_key_special_fluent"
+                android:gravity="center"
+                android:paddingHorizontal="8dp"
+                android:text="🎙️"
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/btnTopTheme"
                 android:layout_width="wrap_content"
                 android:layout_height="24dp"
-                android:layout_marginEnd="5dp"
+                android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_key_special_fluent"
                 android:gravity="center"
-                android:paddingHorizontal="9dp"
+                android:paddingHorizontal="8dp"
                 android:text="WIN11"
                 android:textColor="@color/kb_key_text"
-                android:textSize="10.5sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/btnTopLang"
                 android:layout_width="wrap_content"
                 android:layout_height="24dp"
-                android:layout_marginEnd="5dp"
+                android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_key_special_fluent"
                 android:gravity="center"
-                android:paddingHorizontal="9dp"
+                android:paddingHorizontal="8dp"
                 android:text="ES-LA"
                 android:textColor="@color/kb_key_text"
-                android:textSize="10.5sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/btnTopSettings"
                 android:layout_width="wrap_content"
                 android:layout_height="24dp"
-                android:layout_marginEnd="5dp"
+                android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_key_special_fluent"
                 android:gravity="center"
-                android:paddingHorizontal="9dp"
+                android:paddingHorizontal="8dp"
                 android:text="⚙"
                 android:textColor="@color/kb_key_text"
-                android:textSize="13sp" />
+                android:textSize="12.5sp" />
 
             <TextView
                 android:id="@+id/btnTopHide"
@@ -87,10 +157,10 @@
                 android:layout_height="24dp"
                 android:background="@drawable/bg_key_special_fluent"
                 android:gravity="center"
-                android:paddingHorizontal="9dp"
+                android:paddingHorizontal="8dp"
                 android:text="⌄"
                 android:textColor="@color/kb_key_text"
-                android:textSize="14sp"
+                android:textSize="13.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 

@@ -13,13 +13,6 @@ data class LearnedWord(
     val lastUsed: Long
 )
 
-data class LearnedPhrase(
-    val prevWord: String,
-    val nextWord: String,
-    val frequency: Int,
-    val lastUsed: Long
-)
-
 data class AbbreviationEntry(
     val shortcut: String,
     val expansion: String
@@ -32,9 +25,11 @@ class ExearMemoryDbHelper(context: Context) :
         db.execSQL(
             """
             CREATE TABLE learned_words (
-                word TEXT PRIMARY KEY,
+                word TEXT NOT NULL,
+                profile_id TEXT NOT NULL DEFAULT 'casual',
                 frequency INTEGER NOT NULL DEFAULT 1,
-                last_used INTEGER NOT NULL
+                last_used INTEGER NOT NULL,
+                PRIMARY KEY (word, profile_id)
             )
             """.trimIndent()
         )
@@ -43,9 +38,10 @@ class ExearMemoryDbHelper(context: Context) :
             CREATE TABLE learned_phrases (
                 prev_word TEXT NOT NULL,
                 next_word TEXT NOT NULL,
+                profile_id TEXT NOT NULL DEFAULT 'casual',
                 frequency INTEGER NOT NULL DEFAULT 1,
                 last_used INTEGER NOT NULL,
-                PRIMARY KEY (prev_word, next_word)
+                PRIMARY KEY (prev_word, next_word, profile_id)
             )
             """.trimIndent()
         )
@@ -57,60 +53,164 @@ class ExearMemoryDbHelper(context: Context) :
             )
             """.trimIndent()
         )
+        db.execSQL(
+            """
+            CREATE TABLE suggestion_feedback (
+                suggestion TEXT NOT NULL,
+                profile_id TEXT NOT NULL DEFAULT 'casual',
+                accepted_count INTEGER NOT NULL DEFAULT 0,
+                rejected_count INTEGER NOT NULL DEFAULT 0,
+                last_updated INTEGER NOT NULL,
+                PRIMARY KEY (suggestion, profile_id)
+            )
+            """.trimIndent()
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Futuras migraciones sin borrar datos del usuario
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE learned_words ADD COLUMN profile_id TEXT NOT NULL DEFAULT 'casual'")
+            db.execSQL("ALTER TABLE learned_phrases ADD COLUMN profile_id TEXT NOT NULL DEFAULT 'casual'")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS suggestion_feedback (
+                    suggestion TEXT NOT NULL,
+                    profile_id TEXT NOT NULL DEFAULT 'casual',
+                    accepted_count INTEGER NOT NULL DEFAULT 0,
+                    rejected_count INTEGER NOT NULL DEFAULT 0,
+                    last_updated INTEGER NOT NULL,
+                    PRIMARY KEY (suggestion, profile_id)
+                )
+                """.trimIndent()
+            )
+        }
     }
 
-    fun recordWord(word: String) {
+    fun recordWord(word: String, profileId: String = "casual") {
         val clean = word.trim()
         if (clean.length < 2 || clean.length > 48) return
         val now = System.currentTimeMillis()
         val db = writableDatabase
-        db.execSQL(
-            """
-            INSERT INTO learned_words (word, frequency, last_used)
-            VALUES (?, 1, ?)
-            ON CONFLICT(word) DO UPDATE SET
-                frequency = frequency + 1,
-                last_used = excluded.last_used
-            """.trimIndent(),
-            arrayOf(clean, now)
-        )
+        db.rawQuery(
+            "SELECT frequency FROM learned_words WHERE word = ? AND profile_id = ?",
+            arrayOf(clean, profileId)
+        ).use { c ->
+            if (c.moveToFirst()) {
+                val freq = c.getInt(0) + 1
+                val cv = ContentValues().apply {
+                    put("frequency", freq)
+                    put("last_used", now)
+                }
+                db.update("learned_words", cv, "word = ? AND profile_id = ?", arrayOf(clean, profileId))
+            } else {
+                val cv = ContentValues().apply {
+                    put("word", clean)
+                    put("profile_id", profileId)
+                    put("frequency", 1)
+                    put("last_used", now)
+                }
+                db.insert("learned_words", null, cv)
+            }
+        }
     }
 
-    fun recordBigram(prevWord: String, nextWord: String) {
+    fun recordBigram(prevWord: String, nextWord: String, profileId: String = "casual") {
         val p = prevWord.trim().lowercase()
         val n = nextWord.trim()
         if (p.length < 2 || n.length < 2 || p.length > 40 || n.length > 48) return
         val now = System.currentTimeMillis()
         val db = writableDatabase
-        db.execSQL(
-            """
-            INSERT INTO learned_phrases (prev_word, next_word, frequency, last_used)
-            VALUES (?, ?, 1, ?)
-            ON CONFLICT(prev_word, next_word) DO UPDATE SET
-                frequency = frequency + 1,
-                last_used = excluded.last_used
-            """.trimIndent(),
-            arrayOf(p, n, now)
-        )
+        db.rawQuery(
+            "SELECT frequency FROM learned_phrases WHERE prev_word = ? AND next_word = ? AND profile_id = ?",
+            arrayOf(p, n, profileId)
+        ).use { c ->
+            if (c.moveToFirst()) {
+                val freq = c.getInt(0) + 1
+                val cv = ContentValues().apply {
+                    put("frequency", freq)
+                    put("last_used", now)
+                }
+                db.update(
+                    "learned_phrases",
+                    cv,
+                    "prev_word = ? AND next_word = ? AND profile_id = ?",
+                    arrayOf(p, n, profileId)
+                )
+            } else {
+                val cv = ContentValues().apply {
+                    put("prev_word", p)
+                    put("next_word", n)
+                    put("profile_id", profileId)
+                    put("frequency", 1)
+                    put("last_used", now)
+                }
+                db.insert("learned_phrases", null, cv)
+            }
+        }
     }
 
-    fun getWordCompletions(prefix: String, limit: Int = 3): List<String> {
+    fun recordSuggestionFeedback(suggestion: String, profileId: String, accepted: Boolean) {
+        val clean = suggestion.trim()
+        if (clean.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val db = writableDatabase
+        db.rawQuery(
+            "SELECT accepted_count, rejected_count FROM suggestion_feedback WHERE suggestion = ? AND profile_id = ?",
+            arrayOf(clean, profileId)
+        ).use { c ->
+            if (c.moveToFirst()) {
+                val acc = c.getInt(0) + if (accepted) 1 else 0
+                val rej = c.getInt(1) + if (!accepted) 1 else 0
+                val cv = ContentValues().apply {
+                    put("accepted_count", acc)
+                    put("rejected_count", rej)
+                    put("last_updated", now)
+                }
+                db.update(
+                    "suggestion_feedback",
+                    cv,
+                    "suggestion = ? AND profile_id = ?",
+                    arrayOf(clean, profileId)
+                )
+            } else {
+                val cv = ContentValues().apply {
+                    put("suggestion", clean)
+                    put("profile_id", profileId)
+                    put("accepted_count", if (accepted) 1 else 0)
+                    put("rejected_count", if (!accepted) 1 else 0)
+                    put("last_updated", now)
+                }
+                db.insert("suggestion_feedback", null, cv)
+            }
+        }
+    }
+
+    fun isSuggestionRejectedOften(suggestion: String, profileId: String): Boolean {
+        readableDatabase.rawQuery(
+            "SELECT accepted_count, rejected_count FROM suggestion_feedback WHERE suggestion = ? AND profile_id = ?",
+            arrayOf(suggestion.trim(), profileId)
+        ).use { c ->
+            if (c.moveToFirst()) {
+                val acc = c.getInt(0)
+                val rej = c.getInt(1)
+                return rej >= 2 && rej > acc
+            }
+        }
+        return false
+    }
+
+    fun getWordCompletions(prefix: String, profileId: String = "casual", limit: Int = 3): List<String> {
         val p = prefix.trim()
         if (p.isEmpty()) return emptyList()
         val results = mutableListOf<String>()
-        val db = readableDatabase
-        db.rawQuery(
+        readableDatabase.rawQuery(
             """
             SELECT word FROM learned_words
-            WHERE LOWER(word) LIKE LOWER(?) AND LOWER(word) != LOWER(?)
+            WHERE profile_id = ? AND LOWER(word) LIKE LOWER(?) AND LOWER(word) != LOWER(?)
             ORDER BY frequency DESC, last_used DESC
             LIMIT ?
             """.trimIndent(),
-            arrayOf("$p%", p, limit.toString())
+            arrayOf(profileId, "$p%", p, limit.toString())
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 results.add(cursor.getString(0))
@@ -119,19 +219,18 @@ class ExearMemoryDbHelper(context: Context) :
         return results
     }
 
-    fun getNextWordPredictions(prevWord: String, limit: Int = 3): List<String> {
+    fun getNextWordPredictions(prevWord: String, profileId: String = "casual", limit: Int = 3): List<String> {
         val p = prevWord.trim().lowercase()
         if (p.isEmpty()) return emptyList()
         val results = mutableListOf<String>()
-        val db = readableDatabase
-        db.rawQuery(
+        readableDatabase.rawQuery(
             """
             SELECT next_word FROM learned_phrases
-            WHERE prev_word = ?
+            WHERE profile_id = ? AND prev_word = ?
             ORDER BY frequency DESC, last_used DESC
             LIMIT ?
             """.trimIndent(),
-            arrayOf(p, limit.toString())
+            arrayOf(profileId, p, limit.toString())
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 results.add(cursor.getString(0))
@@ -140,11 +239,11 @@ class ExearMemoryDbHelper(context: Context) :
         return results
     }
 
-    fun getTopFrequentWords(limit: Int = 3): List<String> {
+    fun getTopFrequentWords(profileId: String = "casual", limit: Int = 3): List<String> {
         val results = mutableListOf<String>()
         readableDatabase.rawQuery(
-            "SELECT word FROM learned_words ORDER BY frequency DESC, last_used DESC LIMIT ?",
-            arrayOf(limit.toString())
+            "SELECT word FROM learned_words WHERE profile_id = ? ORDER BY frequency DESC, last_used DESC LIMIT ?",
+            arrayOf(profileId, limit.toString())
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 results.add(cursor.getString(0))
@@ -217,7 +316,7 @@ class ExearMemoryDbHelper(context: Context) :
         if (cleanNew.isEmpty()) return
         val db = writableDatabase
         db.delete("learned_words", "word = ?", arrayOf(oldWord))
-        recordWord(cleanNew)
+        recordWord(cleanNew, "casual")
     }
 
     fun deleteWord(word: String) {
@@ -235,11 +334,27 @@ class ExearMemoryDbHelper(context: Context) :
         return Triple(words, phrases, abbr)
     }
 
+    fun getFeedbackStats(): Pair<Int, Int> {
+        var acc = 0
+        var rej = 0
+        readableDatabase.rawQuery(
+            "SELECT COALESCE(SUM(accepted_count), 0), COALESCE(SUM(rejected_count), 0) FROM suggestion_feedback",
+            null
+        ).use { c ->
+            if (c.moveToFirst()) {
+                acc = c.getInt(0)
+                rej = c.getInt(1)
+            }
+        }
+        return acc to rej
+    }
+
     fun clearAllMemory() {
         val db = writableDatabase
         db.delete("learned_words", null, null)
         db.delete("learned_phrases", null, null)
         db.delete("abbreviations", null, null)
+        db.delete("suggestion_feedback", null, null)
     }
 
     fun exportToJson(): String {
@@ -291,6 +406,7 @@ class ExearMemoryDbHelper(context: Context) :
                         val o = words.getJSONObject(i)
                         val cv = ContentValues().apply {
                             put("word", o.getString("word"))
+                            put("profile_id", "casual")
                             put("frequency", o.optInt("frequency", 1))
                             put("last_used", o.optLong("lastUsed", System.currentTimeMillis()))
                         }
@@ -304,6 +420,7 @@ class ExearMemoryDbHelper(context: Context) :
                         val cv = ContentValues().apply {
                             put("prev_word", o.getString("prev"))
                             put("next_word", o.getString("next"))
+                            put("profile_id", "casual")
                             put("frequency", o.optInt("frequency", 1))
                             put("last_used", o.optLong("lastUsed", System.currentTimeMillis()))
                         }
@@ -333,6 +450,6 @@ class ExearMemoryDbHelper(context: Context) :
 
     companion object {
         private const val DB_NAME = "exear_ai_memory.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
     }
 }

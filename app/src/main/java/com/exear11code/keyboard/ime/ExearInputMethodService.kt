@@ -1,18 +1,24 @@
 package com.exear11code.keyboard.ime
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
@@ -25,6 +31,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 import com.exear11code.keyboard.R
 import com.exear11code.keyboard.memory.ExearMemoryEngine
 import com.exear11code.keyboard.memory.SuggestionItem
@@ -32,12 +40,14 @@ import com.exear11code.keyboard.model.KeySpec
 import com.exear11code.keyboard.model.KeyType
 import com.exear11code.keyboard.model.KeyboardLayoutProvider
 import com.exear11code.keyboard.model.KeyboardMode
+import com.exear11code.keyboard.personality.PersonalitiesManager
 import com.exear11code.keyboard.prefs.KeyboardPrefs
 import com.exear11code.keyboard.theme.ThemeConfig
 import com.exear11code.keyboard.theme.ThemeDrawableFactory
 import com.exear11code.keyboard.theme.WindowsStyle
 import com.exear11code.keyboard.theme.WindowsThemePresets
 import com.exear11code.keyboard.ui.MainActivity
+import com.exear11code.keyboard.ui.VoicePermissionActivity
 import java.io.File
 
 class ExearInputMethodService : InputMethodService() {
@@ -50,11 +60,20 @@ class ExearInputMethodService : InputMethodService() {
 
     private lateinit var prefs: KeyboardPrefs
     private lateinit var memoryEngine: ExearMemoryEngine
+    private lateinit var personalitiesManager: PersonalitiesManager
+
     private lateinit var rootView: View
     private lateinit var keyboardFrame: FrameLayout
     private lateinit var ivKeyboardBg: ImageView
     private lateinit var keyboardToolbar: LinearLayout
     private lateinit var rowsContainer: LinearLayout
+    private lateinit var smartSuggestionBanner: LinearLayout
+    private lateinit var tvSmartPhrase: TextView
+    private lateinit var btnSmartAccept: TextView
+    private lateinit var btnSmartReject: TextView
+
+    private lateinit var btnTopPersonality: TextView
+    private lateinit var btnTopMic: TextView
     private lateinit var btnTopTheme: TextView
     private lateinit var btnTopLang: TextView
     private lateinit var btnTopSettings: TextView
@@ -68,6 +87,11 @@ class ExearInputMethodService : InputMethodService() {
     private var lastShiftTapTime: Long = 0L
     private var lastSpaceTapTime: Long = 0L
     private var isSensitiveField: Boolean = false
+    private var currentSmartSuggestion: String? = null
+    private val sessionRejectedSuggestions = mutableSetOf<String>()
+
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var isListeningVoice = false
 
     private val keyViews = mutableListOf<Pair<KeySpec, TextView>>()
     private var accentPopup: PopupWindow? = null
@@ -86,6 +110,7 @@ class ExearInputMethodService : InputMethodService() {
         super.onCreate()
         prefs = KeyboardPrefs(this)
         memoryEngine = ExearMemoryEngine(this)
+        personalitiesManager = PersonalitiesManager(this)
         activeTheme = prefs.themeConfig
     }
 
@@ -96,6 +121,13 @@ class ExearInputMethodService : InputMethodService() {
         ivKeyboardBg = rootView.findViewById(R.id.ivKeyboardBg)
         keyboardToolbar = rootView.findViewById(R.id.keyboardToolbar)
         rowsContainer = rootView.findViewById(R.id.rowsContainer)
+        smartSuggestionBanner = rootView.findViewById(R.id.smartSuggestionBanner)
+        tvSmartPhrase = rootView.findViewById(R.id.tvSmartPhrase)
+        btnSmartAccept = rootView.findViewById(R.id.btnSmartAccept)
+        btnSmartReject = rootView.findViewById(R.id.btnSmartReject)
+
+        btnTopPersonality = rootView.findViewById(R.id.btnTopPersonality)
+        btnTopMic = rootView.findViewById(R.id.btnTopMic)
         btnTopTheme = rootView.findViewById(R.id.btnTopTheme)
         btnTopLang = rootView.findViewById(R.id.btnTopLang)
         btnTopSettings = rootView.findViewById(R.id.btnTopSettings)
@@ -106,6 +138,19 @@ class ExearInputMethodService : InputMethodService() {
             rootView.findViewById(R.id.tvSug2),
             rootView.findViewById(R.id.tvSug3)
         )
+
+        btnTopPersonality.setOnClickListener {
+            provideFeedback()
+            val next = personalitiesManager.cycleNextPersonality()
+            Toast.makeText(this, "${next.icon} Perfil: ${next.name}", Toast.LENGTH_SHORT).show()
+            syncModeWithPrefs()
+            refreshSuggestions()
+        }
+
+        btnTopMic.setOnClickListener {
+            provideFeedback()
+            toggleVoiceDictation()
+        }
 
         btnTopTheme.setOnClickListener {
             provideFeedback()
@@ -130,6 +175,38 @@ class ExearInputMethodService : InputMethodService() {
             requestHideSelf(0)
         }
 
+        btnSmartAccept.setOnClickListener {
+            provideFeedback()
+            val phrase = currentSmartSuggestion ?: return@setOnClickListener
+            val ic = currentInputConnection ?: return@setOnClickListener
+            val before = ic.getTextBeforeCursor(4, 0)?.toString().orEmpty()
+            val prefixSpace = if (before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
+            ic.commitText("$prefixSpace$phrase ", 1)
+            val profile = personalitiesManager.getActivePersonality()
+            memoryEngine.recordSmartFeedback(phrase, profile.id, accepted = true)
+            val updated = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
+            memoryEngine.learnFromCommittedText(
+                updated,
+                isSensitiveField,
+                prefs.aiMemoryEnabled,
+                profile.id,
+                profile.learningEnabled
+            )
+            currentSmartSuggestion = null
+            smartSuggestionBanner.visibility = View.GONE
+            refreshSuggestions()
+        }
+
+        btnSmartReject.setOnClickListener {
+            provideFeedback()
+            val phrase = currentSmartSuggestion ?: return@setOnClickListener
+            val profile = personalitiesManager.getActivePersonality()
+            sessionRejectedSuggestions.add(phrase)
+            memoryEngine.recordSmartFeedback(phrase, profile.id, accepted = false)
+            currentSmartSuggestion = null
+            smartSuggestionBanner.visibility = View.GONE
+        }
+
         syncModeWithPrefs()
         applyThemeToChrome()
         renderKeyboard()
@@ -141,6 +218,7 @@ class ExearInputMethodService : InputMethodService() {
         super.onStartInputView(info, restarting)
         activeTheme = prefs.themeConfig
         isSensitiveField = isPasswordInput(info)
+        sessionRejectedSuggestions.clear()
         syncModeWithPrefs()
         updateAutoCaps(info)
         applyThemeToChrome()
@@ -151,7 +229,122 @@ class ExearInputMethodService : InputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
         stopBackspaceRepeat()
+        stopVoiceDictation()
         dismissAccentPopup()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        speechRecognizer?.destroy()
+        speechRecognizer = null
+    }
+
+    private fun toggleVoiceDictation() {
+        if (!prefs.voiceDictationEnabled) {
+            Toast.makeText(this, "Activá el dictado por voz en ajustes.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            val intent = Intent(this, VoicePermissionActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            return
+        }
+        if (isListeningVoice) {
+            stopVoiceDictation()
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            Toast.makeText(this, "Reconocimiento de voz no disponible en este dispositivo.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        try {
+            speechRecognizer?.destroy()
+            val sr = SpeechRecognizer.createSpeechRecognizer(this)
+            speechRecognizer = sr
+            sr.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {
+                    isListeningVoice = true
+                    btnTopMic.text = "🔴"
+                    tvBrand.text = "🎙️ Escuchando…"
+                }
+
+                override fun onBeginningOfSpeech() = Unit
+                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onBufferReceived(buffer: ByteArray?) = Unit
+                override fun onEndOfSpeech() {
+                    isListeningVoice = false
+                    btnTopMic.text = "🎙️"
+                    syncModeWithPrefs()
+                }
+
+                override fun onError(error: Int) {
+                    isListeningVoice = false
+                    btnTopMic.text = "🎙️"
+                    syncModeWithPrefs()
+                    Toast.makeText(
+                        this@ExearInputMethodService,
+                        "No se pudo reconocer audio (código $error)",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+
+                override fun onResults(results: Bundle?) {
+                    isListeningVoice = false
+                    btnTopMic.text = "🎙️"
+                    syncModeWithPrefs()
+                    val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    val spoken = matches?.firstOrNull()?.trim().orEmpty()
+                    if (spoken.isNotEmpty()) {
+                        val ic = currentInputConnection
+                        if (ic != null) {
+                            val before = ic.getTextBeforeCursor(4, 0)?.toString().orEmpty()
+                            val space = if (before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
+                            ic.commitText("$space$spoken ", 1)
+                            val profile = personalitiesManager.getActivePersonality()
+                            val updated = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
+                            memoryEngine.learnFromCommittedText(
+                                updated,
+                                isSensitiveField,
+                                prefs.aiMemoryEnabled,
+                                profile.id,
+                                profile.learningEnabled
+                            )
+                            refreshSuggestions()
+                        }
+                    }
+                }
+
+                override fun onPartialResults(partialResults: Bundle?) = Unit
+                override fun onEvent(eventType: Int, params: Bundle?) = Unit
+            })
+
+            val locale = if (prefs.language == KeyboardPrefs.LANG_EN) "en-US" else "es-AR"
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            }
+            sr.startListening(intent)
+        } catch (e: Exception) {
+            isListeningVoice = false
+            btnTopMic.text = "🎙️"
+            Toast.makeText(this, "Error al iniciar micrófono", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun stopVoiceDictation() {
+        if (isListeningVoice) {
+            speechRecognizer?.stopListening()
+        }
+        isListeningVoice = false
+        if (::btnTopMic.isInitialized) {
+            btnTopMic.text = "🎙️"
+        }
     }
 
     private fun cycleWindowsTheme() {
@@ -181,9 +374,25 @@ class ExearInputMethodService : InputMethodService() {
         }
 
         keyboardToolbar.setBackgroundColor(activeTheme.toolbarColor)
+        smartSuggestionBanner.setBackgroundColor(activeTheme.toolbarColor)
+        tvSmartPhrase.setTextColor(activeTheme.keyTextColor)
         tvBrand.setTextColor(activeTheme.subTextColor)
 
-        val topButtons = listOf(btnTopTheme, btnTopLang, btnTopSettings, btnTopHide)
+        btnSmartAccept.background = ThemeDrawableFactory.buildKeyDrawable(
+            this,
+            activeTheme,
+            activeTheme.actionKeyColor,
+            ThemeDrawableFactory.lightenOrDarken(activeTheme.actionKeyColor, 0.8f)
+        )
+        btnSmartReject.background = ThemeDrawableFactory.buildKeyDrawable(
+            this,
+            activeTheme,
+            activeTheme.specialKeyColor,
+            ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.2f)
+        )
+        btnSmartReject.setTextColor(activeTheme.keyTextColor)
+
+        val topButtons = listOf(btnTopPersonality, btnTopMic, btnTopTheme, btnTopLang, btnTopSettings, btnTopHide)
         for (btn in topButtons) {
             btn.background = ThemeDrawableFactory.buildKeyDrawable(
                 this,
@@ -198,8 +407,10 @@ class ExearInputMethodService : InputMethodService() {
     private fun refreshSuggestions() {
         if (!::suggestionViews.isInitialized) return
         val before = currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty()
+        val profile = personalitiesManager.getActivePersonality()
 
         if (isSensitiveField) {
+            smartSuggestionBanner.visibility = View.GONE
             suggestionViews.forEachIndexed { idx, tv ->
                 tv.visibility = if (idx == 1) View.VISIBLE else View.INVISIBLE
                 tv.text = if (idx == 1) "🔒 Campo protegido" else ""
@@ -208,6 +419,27 @@ class ExearInputMethodService : InputMethodService() {
                 tv.setOnClickListener(null)
             }
             return
+        }
+
+        // EXEAR SMART SUGGESTIONS banner
+        if (prefs.smartSuggestionsEnabled) {
+            val smart = memoryEngine.getSmartPhraseSuggestion(
+                textBeforeCursor = before,
+                personality = profile,
+                contextProfile = personalitiesManager.activeContext,
+                isSensitiveField = isSensitiveField,
+                sessionRejected = sessionRejectedSuggestions
+            )
+            if (smart != null) {
+                currentSmartSuggestion = smart
+                tvSmartPhrase.text = "${profile.icon} $smart"
+                smartSuggestionBanner.visibility = View.VISIBLE
+            } else {
+                currentSmartSuggestion = null
+                smartSuggestionBanner.visibility = View.GONE
+            }
+        } else {
+            smartSuggestionBanner.visibility = View.GONE
         }
 
         if (!prefs.aiMemoryEnabled) {
@@ -236,7 +468,7 @@ class ExearInputMethodService : InputMethodService() {
             return
         }
 
-        val items = memoryEngine.getSuggestions(before, isSensitiveField, prefs.aiMemoryEnabled)
+        val items = memoryEngine.getSuggestions(before, isSensitiveField, prefs.aiMemoryEnabled, profile.id)
         for (i in suggestionViews.indices) {
             val tv = suggestionViews[i]
             if (i < items.size) {
@@ -273,8 +505,15 @@ class ExearInputMethodService : InputMethodService() {
             }
         }
         ic.commitText("${item.insertText} ", 1)
+        val profile = personalitiesManager.getActivePersonality()
         val updatedBefore = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
-        memoryEngine.learnFromCommittedText(updatedBefore, isSensitiveField, prefs.aiMemoryEnabled)
+        memoryEngine.learnFromCommittedText(
+            updatedBefore,
+            isSensitiveField,
+            prefs.aiMemoryEnabled,
+            profile.id,
+            profile.learningEnabled
+        )
         updateAutoCaps(currentInputEditorInfo)
         refreshKeyLabels()
         refreshSuggestions()
@@ -290,6 +529,13 @@ class ExearInputMethodService : InputMethodService() {
             currentMode = targetLangMode
         }
         val style = WindowsStyle.fromId(activeTheme.styleId)
+        val profile = personalitiesManager.getActivePersonality()
+        if (::btnTopPersonality.isInitialized) {
+            btnTopPersonality.text = profile.icon
+        }
+        if (::btnTopMic.isInitialized) {
+            btnTopMic.visibility = if (prefs.voiceDictationEnabled) View.VISIBLE else View.GONE
+        }
         if (::btnTopTheme.isInitialized) {
             btnTopTheme.text = style.shortTag
         }
@@ -298,9 +544,9 @@ class ExearInputMethodService : InputMethodService() {
         }
         if (::tvBrand.isInitialized) {
             tvBrand.text = if (isSensitiveField) {
-                "EXEAR11-CODE · MODO PRIVADO"
+                "EXEAR11 · PRIVADO"
             } else {
-                "EXEAR11-CODE · ${style.shortTag}"
+                "${profile.name} · ${style.shortTag}"
             }
         }
     }
@@ -527,9 +773,16 @@ class ExearInputMethodService : InputMethodService() {
 
     private fun commitCharacter(raw: String) {
         val ic = currentInputConnection ?: return
+        val profile = personalitiesManager.getActivePersonality()
         if (raw in listOf(".", ",", "!", "?", ";", ":")) {
             val beforeWord = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
-            memoryEngine.learnFromCommittedText(beforeWord, isSensitiveField, prefs.aiMemoryEnabled)
+            memoryEngine.learnFromCommittedText(
+                beforeWord,
+                isSensitiveField,
+                prefs.aiMemoryEnabled,
+                profile.id,
+                profile.learningEnabled
+            )
         }
         val textToCommit = if (shiftState != ShiftState.OFF) raw.uppercase() else raw
         ic.commitText(textToCommit, 1)
@@ -545,6 +798,7 @@ class ExearInputMethodService : InputMethodService() {
     }
 
     private fun handleSpecialKey(spec: KeySpec) {
+        val profile = personalitiesManager.getActivePersonality()
         when (spec.type) {
             KeyType.SHIFT -> {
                 val now = System.currentTimeMillis()
@@ -579,7 +833,13 @@ class ExearInputMethodService : InputMethodService() {
             KeyType.SPACE -> {
                 val ic = currentInputConnection ?: return
                 val before = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
-                memoryEngine.learnFromCommittedText(before, isSensitiveField, prefs.aiMemoryEnabled)
+                memoryEngine.learnFromCommittedText(
+                    before,
+                    isSensitiveField,
+                    prefs.aiMemoryEnabled,
+                    profile.id,
+                    profile.learningEnabled
+                )
 
                 val now = System.currentTimeMillis()
                 if (prefs.doubleSpacePeriodEnabled && !isSensitiveField && (now - lastSpaceTapTime < 320L)) {
@@ -603,7 +863,13 @@ class ExearInputMethodService : InputMethodService() {
             KeyType.ACTION -> {
                 val ic = currentInputConnection ?: return
                 val before = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
-                memoryEngine.learnFromCommittedText(before, isSensitiveField, prefs.aiMemoryEnabled)
+                memoryEngine.learnFromCommittedText(
+                    before,
+                    isSensitiveField,
+                    prefs.aiMemoryEnabled,
+                    profile.id,
+                    profile.learningEnabled
+                )
 
                 val info = currentInputEditorInfo
                 val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION

@@ -11,8 +11,8 @@ android {
         applicationId = "com.exear11code.keyboard"
         minSdk = 29
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3.0-etapa4"
+        versionCode = 5
+        versionName = "1.4.0-etapa5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

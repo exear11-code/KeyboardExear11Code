@@ -47,6 +47,14 @@ class KeyboardPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_AI_MEMORY_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_AI_MEMORY_ENABLED, value).apply()
 
+    var smartSuggestionsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SMART_SUGGESTIONS, true)
+        set(value) = prefs.edit().putBoolean(KEY_SMART_SUGGESTIONS, value).apply()
+
+    var voiceDictationEnabled: Boolean
+        get() = prefs.getBoolean(KEY_VOICE_DICTATION, true)
+        set(value) = prefs.edit().putBoolean(KEY_VOICE_DICTATION, value).apply()
+
     var themeConfig: ThemeConfig
         get() {
             val raw = prefs.getString(KEY_THEME_JSON, null)
@@ -76,6 +84,8 @@ class KeyboardPrefs(context: Context) {
         private const val KEY_AUTO_CAPS = "auto_caps"
         private const val KEY_DOUBLE_SPACE = "double_space"
         private const val KEY_AI_MEMORY_ENABLED = "ai_memory_enabled"
+        private const val KEY_SMART_SUGGESTIONS = "smart_suggestions_enabled"
+        private const val KEY_VOICE_DICTATION = "voice_dictation_enabled"
         private const val KEY_THEME_JSON = "theme_config_json"
         private const val KEY_CUSTOM_BG_PATH = "custom_bg_image_path"
     }

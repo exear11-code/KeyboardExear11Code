@@ -14,6 +14,7 @@ import com.exear11code.keyboard.R
 import com.exear11code.keyboard.ai.AiConnectionsStore
 import com.exear11code.keyboard.databinding.ActivityMainBinding
 import com.exear11code.keyboard.ime.ExearInputMethodService
+import com.exear11code.keyboard.personality.PersonalitiesManager
 import com.exear11code.keyboard.prefs.KeyboardPrefs
 import com.exear11code.keyboard.theme.WindowsStyle
 import com.exear11code.keyboard.theme.WindowsThemePresets
@@ -23,6 +24,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: KeyboardPrefs
     private lateinit var aiStore: AiConnectionsStore
+    private lateinit var personalitiesManager: PersonalitiesManager
     private var suppressThemeSpinner = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,6 +34,7 @@ class MainActivity : AppCompatActivity() {
 
         prefs = KeyboardPrefs(this)
         aiStore = AiConnectionsStore(this)
+        personalitiesManager = PersonalitiesManager(this)
         setupButtons()
         setupWindowsThemeSpinner()
         loadSettings()
@@ -43,7 +46,9 @@ class MainActivity : AppCompatActivity() {
         refreshKeyboardStatus()
         syncThemeSummary()
         syncAiStatus()
+        syncPersonalityStatus()
         binding.swMainAiMemory.isChecked = prefs.aiMemoryEnabled
+        binding.swVoiceDictation.isChecked = prefs.voiceDictationEnabled
     }
 
     private fun setupButtons() {
@@ -54,6 +59,10 @@ class MainActivity : AppCompatActivity() {
         binding.btnSelectKeyboard.setOnClickListener {
             val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
+        }
+
+        binding.btnOpenPersonalities.setOnClickListener {
+            startActivity(Intent(this, PersonalitiesActivity::class.java))
         }
 
         binding.btnOpenAiConnections.setOnClickListener {
@@ -121,8 +130,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun syncPersonalityStatus() {
+        val p = personalitiesManager.getActivePersonality()
+        val ctx = personalitiesManager.activeContext
+        binding.tvMainPersonalityStatus.text = "Perfil activo: ${p.icon} ${p.name} · Contexto: ${ctx.displayName}"
+    }
+
     private fun loadSettings() {
         binding.swMainAiMemory.isChecked = prefs.aiMemoryEnabled
+        binding.swVoiceDictation.isChecked = prefs.voiceDictationEnabled
 
         if (prefs.language == KeyboardPrefs.LANG_EN) {
             binding.rbLangEn.isChecked = true
@@ -147,6 +163,10 @@ class MainActivity : AppCompatActivity() {
     private fun bindSettingsListeners() {
         binding.swMainAiMemory.setOnCheckedChangeListener { _, isChecked ->
             prefs.aiMemoryEnabled = isChecked
+        }
+
+        binding.swVoiceDictation.setOnCheckedChangeListener { _, isChecked ->
+            prefs.voiceDictationEnabled = isChecked
         }
 
         binding.rgLanguage.setOnCheckedChangeListener { _, checkedId ->
