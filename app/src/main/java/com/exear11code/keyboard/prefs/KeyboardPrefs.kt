@@ -55,6 +55,14 @@ class KeyboardPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_VOICE_DICTATION, true)
         set(value) = prefs.edit().putBoolean(KEY_VOICE_DICTATION, value).apply()
 
+    var clipboardHistoryEnabled: Boolean
+        get() = prefs.getBoolean(KEY_CLIPBOARD_HISTORY, true)
+        set(value) = prefs.edit().putBoolean(KEY_CLIPBOARD_HISTORY, value).apply()
+
+    var strictOfflineMode: Boolean
+        get() = prefs.getBoolean(KEY_STRICT_OFFLINE, false)
+        set(value) = prefs.edit().putBoolean(KEY_STRICT_OFFLINE, value).apply()
+
     var layoutHandMode: String
         get() = prefs.getString(KEY_HAND_MODE, HAND_NORMAL) ?: HAND_NORMAL
         set(value) = prefs.edit().putString(KEY_HAND_MODE, value).apply()
@@ -93,6 +101,8 @@ class KeyboardPrefs(context: Context) {
         private const val KEY_AI_MEMORY_ENABLED = "ai_memory_enabled"
         private const val KEY_SMART_SUGGESTIONS = "smart_suggestions_enabled"
         private const val KEY_VOICE_DICTATION = "voice_dictation_enabled"
+        private const val KEY_CLIPBOARD_HISTORY = "clipboard_history_enabled"
+        private const val KEY_STRICT_OFFLINE = "strict_offline_mode"
         private const val KEY_HAND_MODE = "layout_hand_mode"
         private const val KEY_THEME_JSON = "theme_config_json"
         private const val KEY_CUSTOM_BG_PATH = "custom_bg_image_path"

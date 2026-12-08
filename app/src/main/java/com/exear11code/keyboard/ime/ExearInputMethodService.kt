@@ -130,7 +130,7 @@ class ExearInputMethodService : InputMethodService() {
     }
 
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
-        if (isSensitiveField) return@OnPrimaryClipChangedListener
+        if (isSensitiveField || !prefs.clipboardHistoryEnabled) return@OnPrimaryClipChangedListener
         val clip = clipboardManager.primaryClip ?: return@OnPrimaryClipChangedListener
         if (clip.itemCount > 0) {
             val txt = clip.getItemAt(0).coerceToText(this)?.toString().orEmpty()
@@ -602,6 +602,7 @@ class ExearInputMethodService : InputMethodService() {
         val cfg = aiStore.getActiveConnectedConfig()
         val statusLabel = TextView(this).apply {
             text = when {
+                prefs.strictOfflineMode -> "🔒 Modo EXEAR OFFLINE estricto activo. Desactivalo en EXEAR PRIVACY CENTER."
                 cfg == null -> "⚠️ Sin proveedor conectado. Configuralo en EXEAR AI CONNECTIONS."
                 !cfg.allowTextSharing -> "⚠️ Activá 'Autorizar envío de texto' en EXEAR AI CONNECTIONS para usar Quick IA."
                 sourceText.isEmpty() -> "Escribí o seleccioná un texto para procesarlo con ${cfg.provider.displayName}."
@@ -700,7 +701,7 @@ class ExearInputMethodService : InputMethodService() {
                     )
                     setOnClickListener {
                         provideFeedback()
-                        if (cfg == null || !cfg.allowTextSharing || sourceText.isEmpty()) {
+                        if (prefs.strictOfflineMode || cfg == null || !cfg.allowTextSharing || sourceText.isEmpty()) {
                             Toast.makeText(this@ExearInputMethodService, statusLabel.text, Toast.LENGTH_SHORT).show()
                             return@setOnClickListener
                         }

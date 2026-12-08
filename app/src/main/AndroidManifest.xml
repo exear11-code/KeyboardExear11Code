@@ -49,6 +49,18 @@
             android:parentActivityName=".ui.MainActivity" />
 
         <activity
+            android:name=".ui.PrivacyCenterActivity"
+            android:exported="false"
+            android:label="EXEAR PRIVACY CENTER"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
+            android:name=".ui.BackupActivity"
+            android:exported="false"
+            android:label="EXEAR BACKUP CIFRADO"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
             android:name=".ui.VoicePermissionActivity"
             android:exported="false" />
 

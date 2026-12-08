@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
         syncThemeSummary()
         syncAiStatus()
         syncPersonalityStatus()
+        syncPrivacyStatus()
         binding.swMainAiMemory.isChecked = prefs.aiMemoryEnabled
         binding.swVoiceDictation.isChecked = prefs.voiceDictationEnabled
     }
@@ -75,6 +76,14 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnOpenThemeEditor.setOnClickListener {
             startActivity(Intent(this, ThemeEditorActivity::class.java))
+        }
+
+        binding.btnOpenPrivacyCenter.setOnClickListener {
+            startActivity(Intent(this, PrivacyCenterActivity::class.java))
+        }
+
+        binding.btnOpenBackup.setOnClickListener {
+            startActivity(Intent(this, BackupActivity::class.java))
         }
 
         binding.btnAbout.setOnClickListener {
@@ -134,6 +143,12 @@ class MainActivity : AppCompatActivity() {
         val p = personalitiesManager.getActivePersonality()
         val ctx = personalitiesManager.activeContext
         binding.tvMainPersonalityStatus.text = "Perfil activo: ${p.icon} ${p.name} · Contexto: ${ctx.displayName}"
+    }
+
+    private fun syncPrivacyStatus() {
+        val mode = if (prefs.strictOfflineMode) "🔒 Modo OFFLINE estricto" else "Modo estándar"
+        val clip = if (prefs.clipboardHistoryEnabled) "Portapapeles activo" else "Portapapeles pausado"
+        binding.tvMainPrivacyStatus.text = "$mode · $clip · Backup AES-256"
     }
 
     private fun loadSettings() {
