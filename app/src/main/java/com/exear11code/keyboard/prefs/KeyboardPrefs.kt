@@ -55,6 +55,10 @@ class KeyboardPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_VOICE_DICTATION, true)
         set(value) = prefs.edit().putBoolean(KEY_VOICE_DICTATION, value).apply()
 
+    var layoutHandMode: String
+        get() = prefs.getString(KEY_HAND_MODE, HAND_NORMAL) ?: HAND_NORMAL
+        set(value) = prefs.edit().putString(KEY_HAND_MODE, value).apply()
+
     var themeConfig: ThemeConfig
         get() {
             val raw = prefs.getString(KEY_THEME_JSON, null)
@@ -74,6 +78,9 @@ class KeyboardPrefs(context: Context) {
         private const val PREFS_NAME = "exear11_keyboard_prefs"
         const val LANG_ES = "es"
         const val LANG_EN = "en"
+        const val HAND_NORMAL = "normal"
+        const val HAND_LEFT = "left"
+        const val HAND_RIGHT = "right"
 
         private const val KEY_LANGUAGE = "language"
         private const val KEY_VIBRATION_ENABLED = "vibration_enabled"
@@ -86,6 +93,7 @@ class KeyboardPrefs(context: Context) {
         private const val KEY_AI_MEMORY_ENABLED = "ai_memory_enabled"
         private const val KEY_SMART_SUGGESTIONS = "smart_suggestions_enabled"
         private const val KEY_VOICE_DICTATION = "voice_dictation_enabled"
+        private const val KEY_HAND_MODE = "layout_hand_mode"
         private const val KEY_THEME_JSON = "theme_config_json"
         private const val KEY_CUSTOM_BG_PATH = "custom_bg_image_path"
     }
