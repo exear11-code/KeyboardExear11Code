@@ -26,6 +26,8 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
 import com.exear11code.keyboard.R
+import com.exear11code.keyboard.memory.ExearMemoryEngine
+import com.exear11code.keyboard.memory.SuggestionItem
 import com.exear11code.keyboard.model.KeySpec
 import com.exear11code.keyboard.model.KeyType
 import com.exear11code.keyboard.model.KeyboardLayoutProvider
@@ -47,6 +49,7 @@ class ExearInputMethodService : InputMethodService() {
     }
 
     private lateinit var prefs: KeyboardPrefs
+    private lateinit var memoryEngine: ExearMemoryEngine
     private lateinit var rootView: View
     private lateinit var keyboardFrame: FrameLayout
     private lateinit var ivKeyboardBg: ImageView
@@ -57,6 +60,7 @@ class ExearInputMethodService : InputMethodService() {
     private lateinit var btnTopSettings: TextView
     private lateinit var btnTopHide: TextView
     private lateinit var tvBrand: TextView
+    private lateinit var suggestionViews: List<TextView>
 
     private var activeTheme: ThemeConfig = ThemeConfig()
     private var currentMode: KeyboardMode = KeyboardMode.LETTERS_ES
@@ -81,6 +85,7 @@ class ExearInputMethodService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         prefs = KeyboardPrefs(this)
+        memoryEngine = ExearMemoryEngine(this)
         activeTheme = prefs.themeConfig
     }
 
@@ -96,6 +101,11 @@ class ExearInputMethodService : InputMethodService() {
         btnTopSettings = rootView.findViewById(R.id.btnTopSettings)
         btnTopHide = rootView.findViewById(R.id.btnTopHide)
         tvBrand = rootView.findViewById(R.id.tvBrand)
+        suggestionViews = listOf(
+            rootView.findViewById(R.id.tvSug1),
+            rootView.findViewById(R.id.tvSug2),
+            rootView.findViewById(R.id.tvSug3)
+        )
 
         btnTopTheme.setOnClickListener {
             provideFeedback()
@@ -123,6 +133,7 @@ class ExearInputMethodService : InputMethodService() {
         syncModeWithPrefs()
         applyThemeToChrome()
         renderKeyboard()
+        refreshSuggestions()
         return rootView
     }
 
@@ -134,6 +145,7 @@ class ExearInputMethodService : InputMethodService() {
         updateAutoCaps(info)
         applyThemeToChrome()
         renderKeyboard()
+        refreshSuggestions()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -152,6 +164,7 @@ class ExearInputMethodService : InputMethodService() {
         syncModeWithPrefs()
         applyThemeToChrome()
         renderKeyboard()
+        refreshSuggestions()
     }
 
     private fun applyThemeToChrome() {
@@ -180,6 +193,91 @@ class ExearInputMethodService : InputMethodService() {
             )
             btn.setTextColor(activeTheme.keyTextColor)
         }
+    }
+
+    private fun refreshSuggestions() {
+        if (!::suggestionViews.isInitialized) return
+        val before = currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty()
+
+        if (isSensitiveField) {
+            suggestionViews.forEachIndexed { idx, tv ->
+                tv.visibility = if (idx == 1) View.VISIBLE else View.INVISIBLE
+                tv.text = if (idx == 1) "🔒 Campo protegido" else ""
+                tv.setTextColor(activeTheme.subTextColor)
+                tv.background = null
+                tv.setOnClickListener(null)
+            }
+            return
+        }
+
+        if (!prefs.aiMemoryEnabled) {
+            suggestionViews.forEachIndexed { idx, tv ->
+                if (idx == 1) {
+                    tv.visibility = View.VISIBLE
+                    tv.text = "Activar EXEAR AI MEMORY"
+                    tv.setTextColor(activeTheme.keyTextColor)
+                    tv.background = ThemeDrawableFactory.buildKeyDrawable(
+                        this,
+                        activeTheme,
+                        activeTheme.specialKeyColor,
+                        ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.2f)
+                    )
+                    tv.setOnClickListener {
+                        provideFeedback()
+                        prefs.aiMemoryEnabled = true
+                        refreshSuggestions()
+                    }
+                } else {
+                    tv.visibility = View.INVISIBLE
+                    tv.text = ""
+                    tv.setOnClickListener(null)
+                }
+            }
+            return
+        }
+
+        val items = memoryEngine.getSuggestions(before, isSensitiveField, prefs.aiMemoryEnabled)
+        for (i in suggestionViews.indices) {
+            val tv = suggestionViews[i]
+            if (i < items.size) {
+                val item = items[i]
+                tv.visibility = View.VISIBLE
+                tv.text = item.displayText
+                tv.setTextColor(activeTheme.keyTextColor)
+                tv.background = ThemeDrawableFactory.buildKeyDrawable(
+                    this,
+                    activeTheme,
+                    activeTheme.specialKeyColor,
+                    ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.2f)
+                )
+                tv.setOnClickListener {
+                    provideFeedback()
+                    applySuggestion(item)
+                }
+            } else {
+                tv.visibility = View.INVISIBLE
+                tv.text = ""
+                tv.background = null
+                tv.setOnClickListener(null)
+            }
+        }
+    }
+
+    private fun applySuggestion(item: SuggestionItem) {
+        val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(60, 0)?.toString().orEmpty()
+        if (item.replaceCurrentWord) {
+            val currentWord = memoryEngine.extractCurrentWord(before)
+            if (currentWord.isNotEmpty()) {
+                ic.deleteSurroundingText(currentWord.length, 0)
+            }
+        }
+        ic.commitText("${item.insertText} ", 1)
+        val updatedBefore = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
+        memoryEngine.learnFromCommittedText(updatedBefore, isSensitiveField, prefs.aiMemoryEnabled)
+        updateAutoCaps(currentInputEditorInfo)
+        refreshKeyLabels()
+        refreshSuggestions()
     }
 
     private fun syncModeWithPrefs() {
@@ -429,6 +527,10 @@ class ExearInputMethodService : InputMethodService() {
 
     private fun commitCharacter(raw: String) {
         val ic = currentInputConnection ?: return
+        if (raw in listOf(".", ",", "!", "?", ";", ":")) {
+            val beforeWord = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
+            memoryEngine.learnFromCommittedText(beforeWord, isSensitiveField, prefs.aiMemoryEnabled)
+        }
         val textToCommit = if (shiftState != ShiftState.OFF) raw.uppercase() else raw
         ic.commitText(textToCommit, 1)
 
@@ -439,6 +541,7 @@ class ExearInputMethodService : InputMethodService() {
             updateAutoCaps(currentInputEditorInfo)
             refreshKeyLabels()
         }
+        refreshSuggestions()
     }
 
     private fun handleSpecialKey(spec: KeySpec) {
@@ -475,15 +578,18 @@ class ExearInputMethodService : InputMethodService() {
 
             KeyType.SPACE -> {
                 val ic = currentInputConnection ?: return
+                val before = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
+                memoryEngine.learnFromCommittedText(before, isSensitiveField, prefs.aiMemoryEnabled)
+
                 val now = System.currentTimeMillis()
                 if (prefs.doubleSpacePeriodEnabled && !isSensitiveField && (now - lastSpaceTapTime < 320L)) {
-                    val before = ic.getTextBeforeCursor(2, 0)?.toString().orEmpty()
                     if (before.endsWith(" ") && before.length >= 2 && before[before.length - 2] != ' ') {
                         ic.deleteSurroundingText(1, 0)
                         ic.commitText(". ", 1)
                         lastSpaceTapTime = 0L
                         updateAutoCaps(currentInputEditorInfo)
                         refreshKeyLabels()
+                        refreshSuggestions()
                         return
                     }
                 }
@@ -491,10 +597,14 @@ class ExearInputMethodService : InputMethodService() {
                 lastSpaceTapTime = now
                 updateAutoCaps(currentInputEditorInfo)
                 refreshKeyLabels()
+                refreshSuggestions()
             }
 
             KeyType.ACTION -> {
                 val ic = currentInputConnection ?: return
+                val before = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
+                memoryEngine.learnFromCommittedText(before, isSensitiveField, prefs.aiMemoryEnabled)
+
                 val info = currentInputEditorInfo
                 val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
                 val handled = if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
@@ -506,6 +616,7 @@ class ExearInputMethodService : InputMethodService() {
                     ic.commitText("\n", 1)
                     updateAutoCaps(info)
                     refreshKeyLabels()
+                    refreshSuggestions()
                 }
             }
 
@@ -523,6 +634,7 @@ class ExearInputMethodService : InputMethodService() {
         }
         updateAutoCaps(currentInputEditorInfo)
         refreshKeyLabels()
+        refreshSuggestions()
     }
 
     private fun stopBackspaceRepeat() {

@@ -43,6 +43,10 @@ class KeyboardPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_DOUBLE_SPACE, true)
         set(value) = prefs.edit().putBoolean(KEY_DOUBLE_SPACE, value).apply()
 
+    var aiMemoryEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AI_MEMORY_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_AI_MEMORY_ENABLED, value).apply()
+
     var themeConfig: ThemeConfig
         get() {
             val raw = prefs.getString(KEY_THEME_JSON, null)
@@ -71,6 +75,7 @@ class KeyboardPrefs(context: Context) {
         private const val KEY_LONG_PRESS_MS = "long_press_ms"
         private const val KEY_AUTO_CAPS = "auto_caps"
         private const val KEY_DOUBLE_SPACE = "double_space"
+        private const val KEY_AI_MEMORY_ENABLED = "ai_memory_enabled"
         private const val KEY_THEME_JSON = "theme_config_json"
         private const val KEY_CUSTOM_BG_PATH = "custom_bg_image_path"
     }

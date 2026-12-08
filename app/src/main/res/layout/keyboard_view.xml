@@ -5,7 +5,6 @@
     android:layout_height="wrap_content"
     android:background="@color/kb_bg_mica">
 
-    <!-- Foto personalizada de fondo (cuando está activa) -->
     <ImageView
         android:id="@+id/ivKeyboardBg"
         android:layout_width="match_parent"
@@ -21,11 +20,11 @@
         android:orientation="vertical"
         android:paddingBottom="6dp">
 
-        <!-- Barra superior configurable por tema Windows -->
+        <!-- Barra superior -->
         <LinearLayout
             android:id="@+id/keyboardToolbar"
             android:layout_width="match_parent"
-            android:layout_height="36dp"
+            android:layout_height="34dp"
             android:background="@color/kb_toolbar_bg"
             android:gravity="center_vertical"
             android:orientation="horizontal"
@@ -47,7 +46,7 @@
             <TextView
                 android:id="@+id/btnTopTheme"
                 android:layout_width="wrap_content"
-                android:layout_height="26dp"
+                android:layout_height="24dp"
                 android:layout_marginEnd="5dp"
                 android:background="@drawable/bg_key_special_fluent"
                 android:gravity="center"
@@ -60,7 +59,7 @@
             <TextView
                 android:id="@+id/btnTopLang"
                 android:layout_width="wrap_content"
-                android:layout_height="26dp"
+                android:layout_height="24dp"
                 android:layout_marginEnd="5dp"
                 android:background="@drawable/bg_key_special_fluent"
                 android:gravity="center"
@@ -73,7 +72,7 @@
             <TextView
                 android:id="@+id/btnTopSettings"
                 android:layout_width="wrap_content"
-                android:layout_height="26dp"
+                android:layout_height="24dp"
                 android:layout_marginEnd="5dp"
                 android:background="@drawable/bg_key_special_fluent"
                 android:gravity="center"
@@ -85,7 +84,7 @@
             <TextView
                 android:id="@+id/btnTopHide"
                 android:layout_width="wrap_content"
-                android:layout_height="26dp"
+                android:layout_height="24dp"
                 android:background="@drawable/bg_key_special_fluent"
                 android:gravity="center"
                 android:paddingHorizontal="9dp"
@@ -95,6 +94,50 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
+        <!-- Barra de sugerencias EXEAR AI MEMORY -->
+        <LinearLayout
+            android:id="@+id/suggestionBar"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="6dp"
+            android:paddingTop="3dp">
+
+            <TextView
+                android:id="@+id/tvSug1"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginHorizontal="2dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tvSug2"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginHorizontal="2dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tvSug3"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginHorizontal="2dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textSize="13sp" />
+        </LinearLayout>
+
         <!-- Contenedor dinámico de filas de teclas -->
         <LinearLayout
             android:id="@+id/rowsContainer"
@@ -102,7 +145,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="4dp"
-            android:paddingTop="6dp" />
+            android:paddingTop="4dp" />
 
     </LinearLayout>
 </FrameLayout>

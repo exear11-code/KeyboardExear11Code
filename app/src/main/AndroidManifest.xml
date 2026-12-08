@@ -28,6 +28,12 @@
             android:parentActivityName=".ui.MainActivity" />
 
         <activity
+            android:name=".ui.MemoryControlActivity"
+            android:exported="false"
+            android:label="EXEAR AI MEMORY"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
             android:name=".ui.AboutActivity"
             android:exported="false"
             android:label="@string/about_title"

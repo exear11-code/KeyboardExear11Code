@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Keyboard exear11-code</string>
     <string name="app_tagline">Teclado inteligente con estética Windows 11</string>
-    <string name="stage_badge">Etapa 2 · Temas Windows + Editor Visual</string>
+    <string name="stage_badge">Etapa 3 · EXEAR AI MEMORY</string>
 
     <string name="subtype_es_la">Español (Latinoamérica / Argentina)</string>
     <string name="subtype_en_us">English (US)</string>
@@ -32,13 +32,13 @@
 
     <string name="about_title">Información y versión</string>
     <string name="btn_about">Información, versión y hoja de ruta</string>
-    <string name="about_version_label">Versión: 1.1.0-etapa2</string>
+    <string name="about_version_label">Versión: 1.2.0-etapa3</string>
     <string name="about_package_label">Paquete: com.exear11code.keyboard</string>
     <string name="about_compat_label">Compatibilidad: Android 10 (API 29) en adelante</string>
-    <string name="about_privacy_title">Privacidad en Etapa 2</string>
-    <string name="about_privacy_body">Esta versión funciona 100% sin conexión a Internet. No registra contraseñas, datos bancarios ni pulsaciones en campos sensibles.</string>
+    <string name="about_privacy_title">Privacidad en Etapa 3</string>
+    <string name="about_privacy_body">Esta versión funciona 100% sin conexión a Internet. Toda la memoria aprendida se guarda localmente en SQLite y nunca registra contraseñas ni campos sensibles.</string>
     <string name="about_roadmap_title">Estado de desarrollo por etapas</string>
-    <string name="about_roadmap_body">✅ Etapa 1: Teclado funcional y configuración básica (LISTO)\n✅ Etapa 2: Personalización visual y temas Windows (LISTO)\n⏳ Etapa 3: EXEAR AI MEMORY (Pendiente)\n⏳ Etapa 4: Conexiones con proveedores de IA (Pendiente)\n⏳ Etapa 5: EXEAR PERSONALITIES, dictado por voz y predicciones (Pendiente)\n⏳ Etapa 6: Herramientas inteligentes (Pendiente)\n⏳ Etapa 7: Privacidad, seguridad y respaldos (Pendiente)\n⏳ Etapa 8: Pruebas y APK definitiva (Pendiente)</string>
+    <string name="about_roadmap_body">✅ Etapa 1: Teclado funcional y configuración básica (LISTO)\n✅ Etapa 2: Personalización visual y temas Windows (LISTO)\n✅ Etapa 3: EXEAR AI MEMORY (LISTO)\n⏳ Etapa 4: Conexiones con proveedores de IA (Pendiente)\n⏳ Etapa 5: EXEAR PERSONALITIES, dictado por voz y predicciones (Pendiente)\n⏳ Etapa 6: Herramientas inteligentes (Pendiente)\n⏳ Etapa 7: Privacidad, seguridad y respaldos (Pendiente)\n⏳ Etapa 8: Pruebas y APK definitiva (Pendiente)</string>
 
     <string name="ime_action_send">Enviar</string>
     <string name="ime_action_search">Buscar</string>

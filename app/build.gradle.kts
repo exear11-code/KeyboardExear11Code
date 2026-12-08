@@ -11,21 +11,32 @@ android {
         applicationId = "com.exear11code.keyboard"
         minSdk = 29
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0-etapa2"
+        versionCode = 3
+        versionName = "1.2.0-etapa3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        create("exearConsistent") {
+            storeFile = file("exear11-signing.jks")
+            storePassword = "exear11code2026"
+            keyAlias = "exear11key"
+            keyPassword = "exear11code2026"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("exearConsistent")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
         debug {
+            signingConfig = signingConfigs.getByName("exearConsistent")
             applicationIdSuffix = ""
             versionNameSuffix = ""
         }

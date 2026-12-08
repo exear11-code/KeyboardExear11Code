@@ -39,6 +39,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         refreshKeyboardStatus()
         syncThemeSummary()
+        binding.swMainAiMemory.isChecked = prefs.aiMemoryEnabled
     }
 
     private fun setupButtons() {
@@ -49,6 +50,10 @@ class MainActivity : AppCompatActivity() {
         binding.btnSelectKeyboard.setOnClickListener {
             val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
+        }
+
+        binding.btnOpenMemoryControl.setOnClickListener {
+            startActivity(Intent(this, MemoryControlActivity::class.java))
         }
 
         binding.btnOpenThemeEditor.setOnClickListener {
@@ -100,6 +105,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadSettings() {
+        binding.swMainAiMemory.isChecked = prefs.aiMemoryEnabled
+
         if (prefs.language == KeyboardPrefs.LANG_EN) {
             binding.rbLangEn.isChecked = true
         } else {
@@ -121,6 +128,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindSettingsListeners() {
+        binding.swMainAiMemory.setOnCheckedChangeListener { _, isChecked ->
+            prefs.aiMemoryEnabled = isChecked
+        }
+
         binding.rgLanguage.setOnCheckedChangeListener { _, checkedId ->
             prefs.language = if (checkedId == R.id.rbLangEn) {
                 KeyboardPrefs.LANG_EN
