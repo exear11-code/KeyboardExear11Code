@@ -3,6 +3,7 @@ package com.exear11code.keyboard.ime
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
@@ -19,17 +20,23 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
-import androidx.core.content.ContextCompat
 import com.exear11code.keyboard.R
 import com.exear11code.keyboard.model.KeySpec
 import com.exear11code.keyboard.model.KeyType
 import com.exear11code.keyboard.model.KeyboardLayoutProvider
 import com.exear11code.keyboard.model.KeyboardMode
 import com.exear11code.keyboard.prefs.KeyboardPrefs
+import com.exear11code.keyboard.theme.ThemeConfig
+import com.exear11code.keyboard.theme.ThemeDrawableFactory
+import com.exear11code.keyboard.theme.WindowsStyle
+import com.exear11code.keyboard.theme.WindowsThemePresets
 import com.exear11code.keyboard.ui.MainActivity
+import java.io.File
 
 class ExearInputMethodService : InputMethodService() {
 
@@ -41,10 +48,17 @@ class ExearInputMethodService : InputMethodService() {
 
     private lateinit var prefs: KeyboardPrefs
     private lateinit var rootView: View
+    private lateinit var keyboardFrame: FrameLayout
+    private lateinit var ivKeyboardBg: ImageView
+    private lateinit var keyboardToolbar: LinearLayout
     private lateinit var rowsContainer: LinearLayout
+    private lateinit var btnTopTheme: TextView
     private lateinit var btnTopLang: TextView
+    private lateinit var btnTopSettings: TextView
+    private lateinit var btnTopHide: TextView
     private lateinit var tvBrand: TextView
 
+    private var activeTheme: ThemeConfig = ThemeConfig()
     private var currentMode: KeyboardMode = KeyboardMode.LETTERS_ES
     private var shiftState: ShiftState = ShiftState.OFF
     private var lastShiftTapTime: Long = 0L
@@ -67,17 +81,26 @@ class ExearInputMethodService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         prefs = KeyboardPrefs(this)
+        activeTheme = prefs.themeConfig
     }
 
     @SuppressLint("InflateParams")
     override fun onCreateInputView(): View {
         rootView = layoutInflater.inflate(R.layout.keyboard_view, null)
+        keyboardFrame = rootView.findViewById(R.id.keyboardFrame)
+        ivKeyboardBg = rootView.findViewById(R.id.ivKeyboardBg)
+        keyboardToolbar = rootView.findViewById(R.id.keyboardToolbar)
         rowsContainer = rootView.findViewById(R.id.rowsContainer)
+        btnTopTheme = rootView.findViewById(R.id.btnTopTheme)
         btnTopLang = rootView.findViewById(R.id.btnTopLang)
+        btnTopSettings = rootView.findViewById(R.id.btnTopSettings)
+        btnTopHide = rootView.findViewById(R.id.btnTopHide)
         tvBrand = rootView.findViewById(R.id.tvBrand)
 
-        val btnTopSettings: TextView = rootView.findViewById(R.id.btnTopSettings)
-        val btnTopHide: TextView = rootView.findViewById(R.id.btnTopHide)
+        btnTopTheme.setOnClickListener {
+            provideFeedback()
+            cycleWindowsTheme()
+        }
 
         btnTopLang.setOnClickListener {
             provideFeedback()
@@ -98,15 +121,18 @@ class ExearInputMethodService : InputMethodService() {
         }
 
         syncModeWithPrefs()
+        applyThemeToChrome()
         renderKeyboard()
         return rootView
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        activeTheme = prefs.themeConfig
         isSensitiveField = isPasswordInput(info)
         syncModeWithPrefs()
         updateAutoCaps(info)
+        applyThemeToChrome()
         renderKeyboard()
     }
 
@@ -114,6 +140,46 @@ class ExearInputMethodService : InputMethodService() {
         super.onFinishInputView(finishingInput)
         stopBackspaceRepeat()
         dismissAccentPopup()
+    }
+
+    private fun cycleWindowsTheme() {
+        val all = WindowsStyle.entries
+        val currentIdx = all.indexOfFirst { it.id == activeTheme.styleId }.coerceAtLeast(0)
+        val next = all[(currentIdx + 1) % all.size]
+        val keepBg = activeTheme.useCustomBgImage
+        activeTheme = WindowsThemePresets.getPreset(next).copy(useCustomBgImage = keepBg)
+        prefs.themeConfig = activeTheme
+        syncModeWithPrefs()
+        applyThemeToChrome()
+        renderKeyboard()
+    }
+
+    private fun applyThemeToChrome() {
+        if (!::keyboardFrame.isInitialized) return
+        val bgPath = prefs.customBgImagePath
+        if (activeTheme.useCustomBgImage && bgPath != null && File(bgPath).exists()) {
+            val bmp = BitmapFactory.decodeFile(bgPath)
+            ivKeyboardBg.setImageBitmap(bmp)
+            ivKeyboardBg.visibility = View.VISIBLE
+            keyboardFrame.setBackgroundColor(Color.BLACK)
+        } else {
+            ivKeyboardBg.visibility = View.GONE
+            keyboardFrame.background = ThemeDrawableFactory.buildKeyboardBackground(activeTheme)
+        }
+
+        keyboardToolbar.setBackgroundColor(activeTheme.toolbarColor)
+        tvBrand.setTextColor(activeTheme.subTextColor)
+
+        val topButtons = listOf(btnTopTheme, btnTopLang, btnTopSettings, btnTopHide)
+        for (btn in topButtons) {
+            btn.background = ThemeDrawableFactory.buildKeyDrawable(
+                this,
+                activeTheme,
+                activeTheme.specialKeyColor,
+                ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.25f)
+            )
+            btn.setTextColor(activeTheme.keyTextColor)
+        }
     }
 
     private fun syncModeWithPrefs() {
@@ -125,6 +191,10 @@ class ExearInputMethodService : InputMethodService() {
         if (currentMode == KeyboardMode.LETTERS_ES || currentMode == KeyboardMode.LETTERS_EN) {
             currentMode = targetLangMode
         }
+        val style = WindowsStyle.fromId(activeTheme.styleId)
+        if (::btnTopTheme.isInitialized) {
+            btnTopTheme.text = style.shortTag
+        }
         if (::btnTopLang.isInitialized) {
             btnTopLang.text = if (prefs.language == KeyboardPrefs.LANG_EN) "EN-US" else "ES-LA"
         }
@@ -132,7 +202,7 @@ class ExearInputMethodService : InputMethodService() {
             tvBrand.text = if (isSensitiveField) {
                 "EXEAR11-CODE · MODO PRIVADO"
             } else {
-                "EXEAR11-CODE · WIN11"
+                "EXEAR11-CODE · ${style.shortTag}"
             }
         }
     }
@@ -184,8 +254,8 @@ class ExearInputMethodService : InputMethodService() {
 
         val rows = KeyboardLayoutProvider.getRows(currentMode)
         val keyHeightPx = dpToPx(prefs.keyHeightDp)
-        val marginH = dpToPx(2.5f)
-        val marginV = dpToPx(3f)
+        val gapPx = dpToPx(activeTheme.keyGapDp)
+        val typeface = ThemeDrawableFactory.resolveTypeface(activeTheme.fontStyleId)
 
         for (row in rows) {
             val rowLayout = LinearLayout(this).apply {
@@ -199,18 +269,19 @@ class ExearInputMethodService : InputMethodService() {
             for (spec in row) {
                 val keyView = TextView(this).apply {
                     layoutParams = LinearLayout.LayoutParams(0, keyHeightPx, spec.weight).apply {
-                        setMargins(marginH, marginV, marginH, marginV)
+                        setMargins(gapPx, gapPx, gapPx, gapPx)
                     }
                     gravity = Gravity.CENTER
                     isAllCaps = false
                     includeFontPadding = false
+                    this.typeface = typeface
                     setTextSize(
                         TypedValue.COMPLEX_UNIT_SP,
                         when (spec.type) {
-                            KeyType.CHAR -> 18f
+                            KeyType.CHAR -> activeTheme.keyTextSizeSp
                             KeyType.SPACE -> 12f
                             KeyType.ACTION -> 14f
-                            else -> 15f
+                            else -> (activeTheme.keyTextSizeSp - 2.5f).coerceAtLeast(12f)
                         }
                     )
                     applyKeyAppearance(this, spec)
@@ -225,7 +296,7 @@ class ExearInputMethodService : InputMethodService() {
                                     provideFeedback()
                                     performBackspace()
                                     isRepeatingBackspace = true
-                                    repeatHandler.postDelayed(backspaceRunnable, 380L)
+                                    repeatHandler.postDelayed(backspaceRunnable, prefs.longPressMs.toLong())
                                     true
                                 }
                                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -271,42 +342,68 @@ class ExearInputMethodService : InputMethodService() {
     private fun applyKeyAppearance(view: TextView, spec: KeySpec) {
         when (spec.type) {
             KeyType.CHAR -> {
-                view.setBackgroundResource(R.drawable.bg_key_fluent)
-                view.setTextColor(ContextCompat.getColor(this, R.color.kb_key_text))
+                view.background = ThemeDrawableFactory.buildKeyDrawable(
+                    this,
+                    activeTheme,
+                    activeTheme.keyColor,
+                    activeTheme.keyPressedColor
+                )
+                view.setTextColor(activeTheme.keyTextColor)
                 view.text = if (shiftState != ShiftState.OFF) spec.label.uppercase() else spec.label
             }
 
             KeyType.SPACE -> {
-                view.setBackgroundResource(R.drawable.bg_key_fluent)
-                view.setTextColor(ContextCompat.getColor(this, R.color.kb_key_subtext))
+                view.background = ThemeDrawableFactory.buildKeyDrawable(
+                    this,
+                    activeTheme,
+                    activeTheme.keyColor,
+                    activeTheme.keyPressedColor
+                )
+                view.setTextColor(activeTheme.subTextColor)
                 view.text = spec.label
             }
 
             KeyType.SHIFT -> {
-                if (shiftState == ShiftState.CAPS_LOCK) {
-                    view.setBackgroundResource(R.drawable.bg_key_action_fluent)
+                if (shiftState == ShiftState.CAPS_LOCK || shiftState == ShiftState.ON) {
+                    view.background = ThemeDrawableFactory.buildKeyDrawable(
+                        this,
+                        activeTheme,
+                        activeTheme.actionKeyColor,
+                        ThemeDrawableFactory.lightenOrDarken(activeTheme.actionKeyColor, 0.8f)
+                    )
                     view.setTextColor(Color.WHITE)
-                    view.text = "⇪"
-                } else if (shiftState == ShiftState.ON) {
-                    view.setBackgroundResource(R.drawable.bg_key_action_fluent)
-                    view.setTextColor(Color.WHITE)
-                    view.text = "⇧"
+                    view.text = if (shiftState == ShiftState.CAPS_LOCK) "⇪" else "⇧"
                 } else {
-                    view.setBackgroundResource(R.drawable.bg_key_special_fluent)
-                    view.setTextColor(ContextCompat.getColor(this, R.color.kb_key_text))
+                    view.background = ThemeDrawableFactory.buildKeyDrawable(
+                        this,
+                        activeTheme,
+                        activeTheme.specialKeyColor,
+                        ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.25f)
+                    )
+                    view.setTextColor(activeTheme.keyTextColor)
                     view.text = "⇧"
                 }
             }
 
             KeyType.ACTION -> {
-                view.setBackgroundResource(R.drawable.bg_key_action_fluent)
+                view.background = ThemeDrawableFactory.buildKeyDrawable(
+                    this,
+                    activeTheme,
+                    activeTheme.actionKeyColor,
+                    ThemeDrawableFactory.lightenOrDarken(activeTheme.actionKeyColor, 0.8f)
+                )
                 view.setTextColor(Color.WHITE)
                 view.text = resolveActionLabel()
             }
 
             else -> {
-                view.setBackgroundResource(R.drawable.bg_key_special_fluent)
-                view.setTextColor(ContextCompat.getColor(this, R.color.kb_key_text))
+                view.background = ThemeDrawableFactory.buildKeyDrawable(
+                    this,
+                    activeTheme,
+                    activeTheme.specialKeyColor,
+                    ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.25f)
+                )
+                view.setTextColor(activeTheme.keyTextColor)
                 view.text = spec.label
             }
         }
@@ -437,7 +534,12 @@ class ExearInputMethodService : InputMethodService() {
         dismissAccentPopup()
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundResource(R.drawable.bg_key_special_fluent)
+            background = ThemeDrawableFactory.buildKeyDrawable(
+                this@ExearInputMethodService,
+                activeTheme,
+                activeTheme.specialKeyColor,
+                activeTheme.specialKeyColor
+            )
             setPadding(dpToPx(6f), dpToPx(4f), dpToPx(6f), dpToPx(4f))
         }
 
@@ -445,8 +547,13 @@ class ExearInputMethodService : InputMethodService() {
             val btn = TextView(this).apply {
                 text = if (shiftState != ShiftState.OFF) acc.uppercase() else acc
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-                setTextColor(ContextCompat.getColor(this@ExearInputMethodService, R.color.kb_key_text))
-                setBackgroundResource(R.drawable.bg_key_fluent)
+                setTextColor(activeTheme.keyTextColor)
+                background = ThemeDrawableFactory.buildKeyDrawable(
+                    this@ExearInputMethodService,
+                    activeTheme,
+                    activeTheme.keyColor,
+                    activeTheme.keyPressedColor
+                )
                 gravity = Gravity.CENTER
                 val size = dpToPx(38f)
                 layoutParams = LinearLayout.LayoutParams(size, size).apply {

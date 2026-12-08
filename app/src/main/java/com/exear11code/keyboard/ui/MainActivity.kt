@@ -4,18 +4,24 @@ import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
 import android.view.inputmethod.InputMethodManager
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.exear11code.keyboard.R
 import com.exear11code.keyboard.databinding.ActivityMainBinding
 import com.exear11code.keyboard.ime.ExearInputMethodService
 import com.exear11code.keyboard.prefs.KeyboardPrefs
+import com.exear11code.keyboard.theme.WindowsStyle
+import com.exear11code.keyboard.theme.WindowsThemePresets
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: KeyboardPrefs
+    private var suppressThemeSpinner = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,6 +30,7 @@ class MainActivity : AppCompatActivity() {
 
         prefs = KeyboardPrefs(this)
         setupButtons()
+        setupWindowsThemeSpinner()
         loadSettings()
         bindSettingsListeners()
     }
@@ -31,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshKeyboardStatus()
+        syncThemeSummary()
     }
 
     private fun setupButtons() {
@@ -43,9 +51,52 @@ class MainActivity : AppCompatActivity() {
             imm.showInputMethodPicker()
         }
 
+        binding.btnOpenThemeEditor.setOnClickListener {
+            startActivity(Intent(this, ThemeEditorActivity::class.java))
+        }
+
         binding.btnAbout.setOnClickListener {
             startActivity(Intent(this, AboutActivity::class.java))
         }
+    }
+
+    private fun setupWindowsThemeSpinner() {
+        val styles = WindowsStyle.entries
+        binding.spinnerQuickWindows.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            styles.map { it.displayName }
+        )
+
+        binding.spinnerQuickWindows.onItemSelectedListener =
+            object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(
+                    parent: AdapterView<*>?,
+                    view: View?,
+                    position: Int,
+                    id: Long
+                ) {
+                    if (suppressThemeSpinner) return
+                    val selected = styles[position]
+                    val keepCustomBg = prefs.themeConfig.useCustomBgImage
+                    prefs.themeConfig = WindowsThemePresets.getPreset(selected).copy(
+                        useCustomBgImage = keepCustomBg
+                    )
+                    binding.tvCurrentThemeSummary.text = "Estilo activo: ${selected.displayName}"
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            }
+    }
+
+    private fun syncThemeSummary() {
+        suppressThemeSpinner = true
+        val current = prefs.themeConfig
+        val style = WindowsStyle.fromId(current.styleId)
+        val idx = WindowsStyle.entries.indexOfFirst { it == style }.coerceAtLeast(0)
+        binding.spinnerQuickWindows.setSelection(idx, false)
+        binding.tvCurrentThemeSummary.text = "Estilo activo: ${style.displayName}"
+        suppressThemeSpinner = false
     }
 
     private fun loadSettings() {

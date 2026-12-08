@@ -2,6 +2,9 @@ package com.exear11code.keyboard.prefs
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.exear11code.keyboard.theme.ThemeConfig
+import com.exear11code.keyboard.theme.WindowsStyle
+import com.exear11code.keyboard.theme.WindowsThemePresets
 
 class KeyboardPrefs(context: Context) {
 
@@ -28,6 +31,10 @@ class KeyboardPrefs(context: Context) {
         get() = prefs.getInt(KEY_HEIGHT_DP, 48)
         set(value) = prefs.edit().putInt(KEY_HEIGHT_DP, value.coerceIn(40, 64)).apply()
 
+    var longPressMs: Int
+        get() = prefs.getInt(KEY_LONG_PRESS_MS, 380)
+        set(value) = prefs.edit().putInt(KEY_LONG_PRESS_MS, value.coerceIn(250, 700)).apply()
+
     var autoCapsEnabled: Boolean
         get() = prefs.getBoolean(KEY_AUTO_CAPS, true)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_CAPS, value).apply()
@@ -35,6 +42,21 @@ class KeyboardPrefs(context: Context) {
     var doubleSpacePeriodEnabled: Boolean
         get() = prefs.getBoolean(KEY_DOUBLE_SPACE, true)
         set(value) = prefs.edit().putBoolean(KEY_DOUBLE_SPACE, value).apply()
+
+    var themeConfig: ThemeConfig
+        get() {
+            val raw = prefs.getString(KEY_THEME_JSON, null)
+            return if (raw != null) {
+                ThemeConfig.fromJson(raw) ?: WindowsThemePresets.getPreset(WindowsStyle.WIN11)
+            } else {
+                WindowsThemePresets.getPreset(WindowsStyle.WIN11)
+            }
+        }
+        set(value) = prefs.edit().putString(KEY_THEME_JSON, value.toJson()).apply()
+
+    var customBgImagePath: String?
+        get() = prefs.getString(KEY_CUSTOM_BG_PATH, null)
+        set(value) = prefs.edit().putString(KEY_CUSTOM_BG_PATH, value).apply()
 
     companion object {
         private const val PREFS_NAME = "exear11_keyboard_prefs"
@@ -46,7 +68,10 @@ class KeyboardPrefs(context: Context) {
         private const val KEY_VIBRATION_MS = "vibration_ms"
         private const val KEY_SOUND_ENABLED = "sound_enabled"
         private const val KEY_HEIGHT_DP = "key_height_dp"
+        private const val KEY_LONG_PRESS_MS = "long_press_ms"
         private const val KEY_AUTO_CAPS = "auto_caps"
         private const val KEY_DOUBLE_SPACE = "double_space"
+        private const val KEY_THEME_JSON = "theme_config_json"
+        private const val KEY_CUSTOM_BG_PATH = "custom_bg_image_path"
     }
 }

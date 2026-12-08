@@ -22,6 +22,12 @@
         </activity>
 
         <activity
+            android:name=".ui.ThemeEditorActivity"
+            android:exported="false"
+            android:label="EXEAR THEME EDITOR"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
             android:name=".ui.AboutActivity"
             android:exported="false"
             android:label="@string/about_title"
