@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Windows 11 Fluent Light Palette -->
+    <color name="fluent_accent">#0078D4</color>
+    <color name="fluent_accent_pressed">#005A9E</color>
+    <color name="fluent_accent_light">#60CDFF</color>
+
+    <color name="app_bg">#F3F3F3</color>
+    <color name="card_bg">#FFFFFF</color>
+    <color name="card_stroke">#E0E0E0</color>
+    <color name="text_primary">#1A1A1A</color>
+    <color name="text_secondary">#5C5C5C</color>
+
+    <color name="status_ok_bg">#DFF6DD</color>
+    <color name="status_ok_text">#107C10</color>
+    <color name="status_warn_bg">#FFF4CE</color>
+    <color name="status_warn_text">#8A5100</color>
+
+    <!-- Windows 11 Keyboard Mica Light -->
+    <color name="kb_bg_mica">#EAECEF</color>
+    <color name="kb_toolbar_bg">#E2E5E9</color>
+    <color name="kb_key_bg">#FFFFFF</color>
+    <color name="kb_key_pressed">#E5E8EC</color>
+    <color name="kb_key_shadow">#C5C9D0</color>
+    <color name="kb_key_special_bg">#D8DCE2</color>
+    <color name="kb_key_special_pressed">#C8CDD5</color>
+    <color name="kb_key_text">#1A1A1A</color>
+    <color name="kb_key_subtext">#6B7280</color>
+</resources>
