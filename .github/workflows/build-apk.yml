@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-apk:
-    name: Build Android APK (Etapa 3)
+    name: Build Android APK (Etapa 4)
     runs-on: ubuntu-latest
 
     steps:
@@ -25,17 +25,17 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Compilar APK firmada (actualizable sobre versiones previas)
+      - name: Compilar APK firmada (actualizable sobre Etapa 3)
         run: gradle assembleRelease --no-daemon
 
       - name: Renombrar APK de salida
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/KeyboardExear11Code-Etapa3.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/KeyboardExear11Code-Etapa4.apk
 
       - name: Subir APK como artefacto descargable
         uses: actions/upload-artifact@v4
         with:
-          name: KeyboardExear11Code-Etapa3-APK
-          path: dist/KeyboardExear11Code-Etapa3.apk
+          name: KeyboardExear11Code-Etapa4-APK
+          path: dist/KeyboardExear11Code-Etapa4.apk
           retention-days: 30

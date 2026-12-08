@@ -11,6 +11,7 @@ import android.widget.ArrayAdapter
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.exear11code.keyboard.R
+import com.exear11code.keyboard.ai.AiConnectionsStore
 import com.exear11code.keyboard.databinding.ActivityMainBinding
 import com.exear11code.keyboard.ime.ExearInputMethodService
 import com.exear11code.keyboard.prefs.KeyboardPrefs
@@ -21,6 +22,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: KeyboardPrefs
+    private lateinit var aiStore: AiConnectionsStore
     private var suppressThemeSpinner = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,6 +31,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = KeyboardPrefs(this)
+        aiStore = AiConnectionsStore(this)
         setupButtons()
         setupWindowsThemeSpinner()
         loadSettings()
@@ -39,6 +42,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         refreshKeyboardStatus()
         syncThemeSummary()
+        syncAiStatus()
         binding.swMainAiMemory.isChecked = prefs.aiMemoryEnabled
     }
 
@@ -50,6 +54,10 @@ class MainActivity : AppCompatActivity() {
         binding.btnSelectKeyboard.setOnClickListener {
             val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
+        }
+
+        binding.btnOpenAiConnections.setOnClickListener {
+            startActivity(Intent(this, AiConnectionsActivity::class.java))
         }
 
         binding.btnOpenMemoryControl.setOnClickListener {
@@ -102,6 +110,15 @@ class MainActivity : AppCompatActivity() {
         binding.spinnerQuickWindows.setSelection(idx, false)
         binding.tvCurrentThemeSummary.text = "Estilo activo: ${style.displayName}"
         suppressThemeSpinner = false
+    }
+
+    private fun syncAiStatus() {
+        val active = aiStore.getActiveConnectedConfig()
+        binding.tvMainAiStatus.text = if (active != null) {
+            "Conectado: ${active.provider.displayName} (${active.model})"
+        } else {
+            "Sin IA conectada (Modo Offline activo)"
+        }
     }
 
     private fun loadSettings() {
