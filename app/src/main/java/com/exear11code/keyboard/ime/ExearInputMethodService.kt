@@ -2069,7 +2069,7 @@ class ExearInputMethodService : InputMethodService() {
             floatingResizeOverlay.translationY = yPos
 
             val shape = android.graphics.drawable.GradientDrawable().apply {
-                setColor(activeTheme.keyboardBgColor)
+                setColor(Color.parseColor("#14171F"))
                 cornerRadius = dpToPx(18).toFloat()
                 setStroke(dpToPx(1), activeTheme.actionKeyColor)
             }
