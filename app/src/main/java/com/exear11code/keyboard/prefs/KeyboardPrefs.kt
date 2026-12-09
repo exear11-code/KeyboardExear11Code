@@ -122,6 +122,83 @@ class KeyboardPrefs(context: Context) {
         }
         set(value) = prefs.edit().putString(KEY_THEME_JSON, value.toJson()).apply()
 
+    var spellCheckerEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SPELL_CHECKER, true)
+        set(value) = prefs.edit().putBoolean(KEY_SPELL_CHECKER, value).apply()
+
+    var grammarCheckEnabled: Boolean
+        get() = prefs.getBoolean(KEY_GRAMMAR_CHECK, true)
+        set(value) = prefs.edit().putBoolean(KEY_GRAMMAR_CHECK, value).apply()
+
+    var blockOffensiveSuggestions: Boolean
+        get() = prefs.getBoolean(KEY_BLOCK_OFFENSIVE, true)
+        set(value) = prefs.edit().putBoolean(KEY_BLOCK_OFFENSIVE, value).apply()
+
+    var suggestionBarEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SUGGESTION_BAR, true)
+        set(value) = prefs.edit().putBoolean(KEY_SUGGESTION_BAR, value).apply()
+
+    var wordSuggestionsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_WORD_SUGGESTIONS, true)
+        set(value) = prefs.edit().putBoolean(KEY_WORD_SUGGESTIONS, value).apply()
+
+    var nextWordSuggestionsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_NEXT_WORD_SUGGESTIONS, true)
+        set(value) = prefs.edit().putBoolean(KEY_NEXT_WORD_SUGGESTIONS, value).apply()
+
+    var contactSuggestionsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_CONTACT_SUGGESTIONS, false)
+        set(value) = prefs.edit().putBoolean(KEY_CONTACT_SUGGESTIONS, value).apply()
+
+    var gestureTrailEnabled: Boolean
+        get() = prefs.getBoolean(KEY_GESTURE_TRAIL, true)
+        set(value) = prefs.edit().putBoolean(KEY_GESTURE_TRAIL, value).apply()
+
+    var swipeDeleteEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SWIPE_DELETE, true)
+        set(value) = prefs.edit().putBoolean(KEY_SWIPE_DELETE, value).apply()
+
+    var swipeCursorControlEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SWIPE_CURSOR, true)
+        set(value) = prefs.edit().putBoolean(KEY_SWIPE_CURSOR, value).apply()
+
+    var clipboardInSuggestionsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_CLIP_IN_SUGGESTIONS, true)
+        set(value) = prefs.edit().putBoolean(KEY_CLIP_IN_SUGGESTIONS, value).apply()
+
+    var clipboardSmartExtractEnabled: Boolean
+        get() = prefs.getBoolean(KEY_CLIP_SMART_EXTRACT, true)
+        set(value) = prefs.edit().putBoolean(KEY_CLIP_SMART_EXTRACT, value).apply()
+
+    var clipboardSaveScreenshotsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_CLIP_SAVE_SCREENSHOTS, true)
+        set(value) = prefs.edit().putBoolean(KEY_CLIP_SAVE_SCREENSHOTS, value).apply()
+
+    var floatingModeEnabled: Boolean
+        get() = prefs.getBoolean(KEY_FLOATING_MODE, false)
+        set(value) = prefs.edit().putBoolean(KEY_FLOATING_MODE, value).apply()
+
+    var floatingWidthDp: Int
+        get() = prefs.getInt(KEY_FLOATING_WIDTH_DP, 310)
+        set(value) = prefs.edit().putInt(KEY_FLOATING_WIDTH_DP, value.coerceIn(220, 420)).apply()
+
+    var floatingX: Int
+        get() = prefs.getInt(KEY_FLOATING_X, -1)
+        set(value) = prefs.edit().putInt(KEY_FLOATING_X, value).apply()
+
+    var floatingY: Int
+        get() = prefs.getInt(KEY_FLOATING_Y, 0)
+        set(value) = prefs.edit().putInt(KEY_FLOATING_Y, value).apply()
+
+    fun resetFloatingLayout() {
+        prefs.edit()
+            .putInt(KEY_FLOATING_WIDTH_DP, 310)
+            .putInt(KEY_HEIGHT_DP, 48)
+            .putInt(KEY_FLOATING_X, -1)
+            .putInt(KEY_FLOATING_Y, 0)
+            .apply()
+    }
+
     var customBgImagePath: String?
         get() = prefs.getString(KEY_CUSTOM_BG_PATH, null)
         set(value) = prefs.edit().putString(KEY_CUSTOM_BG_PATH, value).apply()

@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.Region
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
 import android.os.Build
@@ -81,6 +82,8 @@ class ExearInputMethodService : InputMethodService() {
         QuickToolDef("calc", "🧮", "Calc"),
         QuickToolDef("quick_ai", "✨", "Quick IA"),
         QuickToolDef("hand", "📐", "Mano"),
+        QuickToolDef("floating", "🪟", "Flotante"),
+        QuickToolDef("resize", "⤢", "Tamaño"),
         QuickToolDef("puteada", "🤬", "PUTEADA"),
         QuickToolDef("stickers", "🎵", "Stickers"),
         QuickToolDef("theme", "🎨", "Tema"),
@@ -106,6 +109,16 @@ class ExearInputMethodService : InputMethodService() {
     private lateinit var keyboardAreaFrame: GestureKeyboardContainer
     private lateinit var swipeTrailOverlay: SwipeTrailOverlayView
     private lateinit var rowsContainer: LinearLayout
+    private lateinit var suggestionBar: LinearLayout
+    private lateinit var floatingBottomBar: LinearLayout
+    private lateinit var floatingDragHandle: View
+    private lateinit var btnFloatingReset: TextView
+    private lateinit var btnFloatingResizeToggle: TextView
+    private lateinit var floatingResizeOverlay: FrameLayout
+    private lateinit var btnOverlayReset: TextView
+    private lateinit var btnOverlayMove: TextView
+    private lateinit var btnOverlayDone: TextView
+    private var isResizeOverlayVisible = false
     private lateinit var toolPanelContainer: LinearLayout
     private lateinit var smartSuggestionBanner: LinearLayout
     private lateinit var tvSmartPhrase: TextView
@@ -204,6 +217,16 @@ class ExearInputMethodService : InputMethodService() {
         keyboardAreaFrame = rootView.findViewById(R.id.keyboardAreaFrame)
         swipeTrailOverlay = rootView.findViewById(R.id.swipeTrailOverlay)
         rowsContainer = rootView.findViewById(R.id.rowsContainer)
+        suggestionBar = rootView.findViewById(R.id.suggestionBar)
+        floatingBottomBar = rootView.findViewById(R.id.floatingBottomBar)
+        floatingDragHandle = rootView.findViewById(R.id.floatingDragHandle)
+        btnFloatingReset = rootView.findViewById(R.id.btnFloatingReset)
+        btnFloatingResizeToggle = rootView.findViewById(R.id.btnFloatingResizeToggle)
+        floatingResizeOverlay = rootView.findViewById(R.id.floatingResizeOverlay)
+        btnOverlayReset = rootView.findViewById(R.id.btnOverlayReset)
+        btnOverlayMove = rootView.findViewById(R.id.btnOverlayMove)
+        btnOverlayDone = rootView.findViewById(R.id.btnOverlayDone)
+        setupFloatingControls()
         toolPanelContainer = rootView.findViewById(R.id.toolPanelContainer)
         smartSuggestionBanner = rootView.findViewById(R.id.smartSuggestionBanner)
         tvSmartPhrase = rootView.findViewById(R.id.tvSmartPhrase)
@@ -276,6 +299,11 @@ class ExearInputMethodService : InputMethodService() {
         setupGestureTyping()
         syncModeWithPrefs()
         applyHandModeLayout()
+        applyFloatingLayout()
+        if (::suggestionBar.isInitialized) {
+            suggestionBar.visibility = if (prefs.suggestionBarEnabled) View.VISIBLE else View.GONE
+        }
+        swipeTrailOverlay.visibility = if (prefs.gestureTrailEnabled) View.VISIBLE else View.GONE
         applyThemeToChrome()
         renderPinnedTools()
         renderKeyboard()
@@ -1410,14 +1438,26 @@ class ExearInputMethodService : InputMethodService() {
 
                 when (spec.type) {
                     KeyType.BACKSPACE -> {
+                        var bsStartX = 0f
+                        var bsSwipedWord = false
                         keyView.setOnTouchListener { _, event ->
                             when (event.action) {
                                 MotionEvent.ACTION_DOWN -> {
                                     keyView.isPressed = true
+                                    bsStartX = event.rawX
+                                    bsSwipedWord = false
                                     provideFeedback()
                                     performBackspace()
                                     isRepeatingBackspace = true
                                     mainHandler.postDelayed(backspaceRunnable, prefs.longPressMs.toLong())
+                                    true
+                                }
+                                MotionEvent.ACTION_MOVE -> {
+                                    if (prefs.swipeDeleteEnabled && !bsSwipedWord && (bsStartX - event.rawX) > dpToPx(28)) {
+                                        bsSwipedWord = true
+                                        stopBackspaceRepeat()
+                                        deletePreviousWord()
+                                    }
                                     true
                                 }
                                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -1427,6 +1467,58 @@ class ExearInputMethodService : InputMethodService() {
                                 }
                                 else -> false
                             }
+                        }
+                    }
+                    KeyType.SPACE -> {
+                        var spLastX = 0f
+                        var spMoved = false
+                        keyView.setOnTouchListener { _, event ->
+                            when (event.action) {
+                                MotionEvent.ACTION_DOWN -> {
+                                    keyView.isPressed = true
+                                    spLastX = event.rawX
+                                    spMoved = false
+                                    true
+                                }
+                                MotionEvent.ACTION_MOVE -> {
+                                    if (prefs.swipeCursorControlEnabled) {
+                                        val dx = event.rawX - spLastX
+                                        val step = dpToPx(14).toFloat()
+                                        if (kotlin.math.abs(dx) >= step) {
+                                            spMoved = true
+                                            val ic = currentInputConnection
+                                            if (ic != null) {
+                                                val code = if (dx > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+                                                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+                                                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+                                            }
+                                            spLastX = event.rawX
+                                        }
+                                    }
+                                    true
+                                }
+                                MotionEvent.ACTION_UP -> {
+                                    keyView.isPressed = false
+                                    if (!spMoved) {
+                                        provideFeedback()
+                                        handleSpecialKey(spec)
+                                    }
+                                    true
+                                }
+                                MotionEvent.ACTION_CANCEL -> {
+                                    keyView.isPressed = false
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                    }
+                    KeyType.ACTION -> {
+                        keyView.setOnClickListener { provideFeedback(); handleSpecialKey(spec) }
+                        keyView.setOnLongClickListener {
+                            provideFeedback()
+                            currentInputConnection?.commitText("\n", 1)
+                            true
                         }
                     }
                     KeyType.CHAR -> {
@@ -1503,12 +1595,13 @@ class ExearInputMethodService : InputMethodService() {
 
     private fun resolveActionLabel(): String {
         val info = currentInputEditorInfo ?: return "↵"
+        if (prefs.floatingModeEnabled) return "↵"
         return when (info.imeOptions and EditorInfo.IME_MASK_ACTION) {
-            EditorInfo.IME_ACTION_SEND -> getString(R.string.ime_action_send)
-            EditorInfo.IME_ACTION_SEARCH -> getString(R.string.ime_action_search)
-            EditorInfo.IME_ACTION_NEXT -> getString(R.string.ime_action_next)
-            EditorInfo.IME_ACTION_GO -> getString(R.string.ime_action_go)
-            EditorInfo.IME_ACTION_DONE -> getString(R.string.ime_action_done)
+            EditorInfo.IME_ACTION_SEND -> "↵"
+            EditorInfo.IME_ACTION_SEARCH -> "🔍"
+            EditorInfo.IME_ACTION_NEXT -> "⇥"
+            EditorInfo.IME_ACTION_GO -> "Ir ↵"
+            EditorInfo.IME_ACTION_DONE -> "✓"
             else -> "↵"
         }
     }
@@ -1835,4 +1928,181 @@ class ExearInputMethodService : InputMethodService() {
 
     private fun dpToPx(dp: Int): Int = dpToPx(dp.toFloat())
     private fun dpToPx(dp: Float): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, resources.displayMetrics).toInt()
+
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        if (!prefs.floatingModeEnabled || !::keyboardRoot.isInitialized || keyboardRoot.width == 0) {
+            return
+        }
+        val decorHeight = window?.window?.decorView?.height ?: 0
+        if (decorHeight > 0) {
+            outInsets.contentTopInsets = decorHeight
+            outInsets.visibleTopInsets = decorHeight
+        }
+        val loc = IntArray(2)
+        keyboardRoot.getLocationInWindow(loc)
+        val left = loc[0]
+        val top = loc[1]
+        val right = left + keyboardRoot.width
+        val bottom = top + keyboardRoot.height
+        outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+        outInsets.touchableRegion.set(left, top, right, bottom)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupFloatingControls() {
+        btnFloatingReset.setOnClickListener {
+            provideFeedback()
+            prefs.resetFloatingLayout()
+            applyFloatingLayout()
+            renderKeyboard()
+        }
+        btnFloatingResizeToggle.setOnClickListener {
+            provideFeedback()
+            isResizeOverlayVisible = !isResizeOverlayVisible
+            applyFloatingLayout()
+        }
+        btnOverlayReset.setOnClickListener {
+            provideFeedback()
+            prefs.resetFloatingLayout()
+            applyFloatingLayout()
+            renderKeyboard()
+        }
+        btnOverlayDone.setOnClickListener {
+            provideFeedback()
+            isResizeOverlayVisible = false
+            applyFloatingLayout()
+        }
+
+        val dragListener = object : View.OnTouchListener {
+            var startRawX = 0f
+            var startRawY = 0f
+            var startTransX = 0f
+            var startTransY = 0f
+            override fun onTouch(v: View?, event: MotionEvent): Boolean {
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        startRawX = event.rawX
+                        startRawY = event.rawY
+                        startTransX = keyboardRoot.translationX
+                        startTransY = keyboardRoot.translationY
+                        return true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val screenW = resources.displayMetrics.widthPixels
+                        val maxX = (screenW - keyboardRoot.width).coerceAtLeast(0).toFloat()
+                        val newX = (startTransX + (event.rawX - startRawX)).coerceIn(0f, maxX)
+                        val newY = (startTransY + (event.rawY - startRawY)).coerceIn(-dpToPx(360).toFloat(), 0f)
+                        keyboardRoot.translationX = newX
+                        keyboardRoot.translationY = newY
+                        floatingResizeOverlay.translationX = newX
+                        floatingResizeOverlay.translationY = newY
+                        return true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        prefs.floatingX = keyboardRoot.translationX.toInt()
+                        prefs.floatingY = keyboardRoot.translationY.toInt()
+                        return true
+                    }
+                }
+                return false
+            }
+        }
+        floatingDragHandle.setOnTouchListener(dragListener)
+        btnOverlayMove.setOnTouchListener(dragListener)
+
+        fun attachCornerResize(viewId: Int, xSign: Int, ySign: Int) {
+            val handle = rootView.findViewById<View>(viewId) ?: return
+            var startX = 0f
+            var startY = 0f
+            var baseWidthDp = prefs.floatingWidthDp
+            var baseHeightDp = prefs.keyHeightDp
+            handle.setOnTouchListener { _, event ->
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        startX = event.rawX
+                        startY = event.rawY
+                        baseWidthDp = prefs.floatingWidthDp
+                        baseHeightDp = prefs.keyHeightDp
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val density = resources.displayMetrics.density
+                        val dxDp = ((event.rawX - startX) / density).toInt() * xSign
+                        val dyDp = ((event.rawY - startY) / density).toInt() * ySign
+                        prefs.floatingWidthDp = (baseWidthDp + dxDp).coerceIn(220, 420)
+                        prefs.keyHeightDp = (baseHeightDp + (dyDp / 5)).coerceIn(34, 64)
+                        applyFloatingLayout()
+                        renderKeyboard()
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }
+        attachCornerResize(R.id.handleResizeNW, -1, -1)
+        attachCornerResize(R.id.handleResizeNE, 1, -1)
+        attachCornerResize(R.id.handleResizeSW, -1, 1)
+        attachCornerResize(R.id.handleResizeSE, 1, 1)
+    }
+
+    private fun applyFloatingLayout() {
+        if (!::keyboardRoot.isInitialized) return
+        val screenW = resources.displayMetrics.widthPixels
+        if (prefs.floatingModeEnabled) {
+            val targetW = dpToPx(prefs.floatingWidthDp).coerceAtMost(screenW - dpToPx(16))
+            val lp = keyboardRoot.layoutParams
+            lp.width = targetW
+            keyboardRoot.layoutParams = lp
+
+            val overlayLp = floatingResizeOverlay.layoutParams
+            overlayLp.width = targetW
+            overlayLp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            floatingResizeOverlay.layoutParams = overlayLp
+
+            val xPos = if (prefs.floatingX < 0) ((screenW - targetW) / 2f).coerceAtLeast(0f)
+            else prefs.floatingX.toFloat().coerceIn(0f, (screenW - targetW).coerceAtLeast(0).toFloat())
+            val yPos = prefs.floatingY.toFloat().coerceIn(-dpToPx(360).toFloat(), 0f)
+            keyboardRoot.translationX = xPos
+            keyboardRoot.translationY = yPos
+            floatingResizeOverlay.translationX = xPos
+            floatingResizeOverlay.translationY = yPos
+
+            val shape = android.graphics.drawable.GradientDrawable().apply {
+                setColor(activeTheme.keyboardBgColor)
+                cornerRadius = dpToPx(18).toFloat()
+                setStroke(dpToPx(1), activeTheme.actionKeyColor)
+            }
+            keyboardRoot.background = shape
+            keyboardFrame.setBackgroundColor(Color.TRANSPARENT)
+            floatingBottomBar.visibility = View.VISIBLE
+            floatingResizeOverlay.visibility = if (isResizeOverlayVisible) View.VISIBLE else View.GONE
+        } else {
+            val lp = keyboardRoot.layoutParams
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+            keyboardRoot.layoutParams = lp
+            keyboardRoot.translationX = 0f
+            keyboardRoot.translationY = 0f
+            keyboardRoot.setBackgroundColor(Color.TRANSPARENT)
+            floatingBottomBar.visibility = View.GONE
+            floatingResizeOverlay.visibility = View.GONE
+            isResizeOverlayVisible = false
+        }
+    }
+
+    private fun deletePreviousWord() {
+        val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(50, 0)?.toString().orEmpty()
+        if (before.isEmpty()) return
+        var idx = before.length - 1
+        while (idx >= 0 && before[idx].isWhitespace()) idx--
+        while (idx >= 0 && !before[idx].isWhitespace()) idx--
+        val deleteCount = before.length - 1 - idx
+        if (deleteCount > 0) {
+            ic.deleteSurroundingText(deleteCount, 0)
+            updateAutoCaps(currentInputEditorInfo)
+            refreshKeyLabels()
+            refreshSuggestions()
+        }
+    }
 }

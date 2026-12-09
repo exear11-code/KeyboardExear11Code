@@ -66,7 +66,11 @@ class MainActivity : AppCompatActivity() {
             Triple(binding.headerSecAi, binding.contentSecAi, binding.arrowSecAi),
             Triple(binding.headerSecTheme, binding.contentSecTheme, binding.arrowSecTheme),
             Triple(binding.headerSecPrivacy, binding.contentSecPrivacy, binding.arrowSecPrivacy),
-            Triple(binding.headerSecKeyboard, binding.contentSecKeyboard, binding.arrowSecKeyboard)
+            Triple(binding.headerSecKeyboard, binding.contentSecKeyboard, binding.arrowSecKeyboard),
+            Triple(binding.headerSecCorrections, binding.contentSecCorrections, binding.arrowSecCorrections),
+            Triple(binding.headerSecGestures, binding.contentSecGestures, binding.arrowSecGestures),
+            Triple(binding.headerSecClipboard, binding.contentSecClipboard, binding.arrowSecClipboard),
+            Triple(binding.headerSecFloating, binding.contentSecFloating, binding.arrowSecFloating)
         )
         for ((header, content, arrow) in sections) {
             header.setOnClickListener {
@@ -251,6 +255,26 @@ class MainActivity : AppCompatActivity() {
 
         binding.swAutoCaps.isChecked = prefs.autoCapsEnabled
         binding.swDoubleSpace.isChecked = prefs.doubleSpacePeriodEnabled
+
+        binding.swSpellChecker.isChecked = prefs.spellCheckerEnabled
+        binding.swGrammarCheck.isChecked = prefs.grammarCheckEnabled
+        binding.swBlockOffensive.isChecked = prefs.blockOffensiveSuggestions
+        binding.swSuggestionBar.isChecked = prefs.suggestionBarEnabled
+        binding.swWordSuggestions.isChecked = prefs.wordSuggestionsEnabled
+        binding.swNextWordSuggestions.isChecked = prefs.nextWordSuggestionsEnabled
+        binding.swContactSuggestions.isChecked = prefs.contactSuggestionsEnabled
+
+        binding.swGestureTrail.isChecked = prefs.gestureTrailEnabled
+        binding.swSwipeDelete.isChecked = prefs.swipeDeleteEnabled
+        binding.swSwipeCursor.isChecked = prefs.swipeCursorControlEnabled
+
+        binding.swClipInSuggestions.isChecked = prefs.clipboardInSuggestionsEnabled
+        binding.swClipSmartExtract.isChecked = prefs.clipboardSmartExtractEnabled
+        binding.swClipScreenshots.isChecked = prefs.clipboardSaveScreenshotsEnabled
+
+        binding.swFloatingMode.isChecked = prefs.floatingModeEnabled
+        binding.sliderFloatingWidth.value = prefs.floatingWidthDp.toFloat()
+        binding.tvFloatingWidthValue.text = "Ancho flotante: ${prefs.floatingWidthDp} dp"
     }
 
     private fun bindSettingsListeners() {
@@ -305,6 +329,34 @@ class MainActivity : AppCompatActivity() {
 
         binding.swDoubleSpace.setOnCheckedChangeListener { _, isChecked ->
             prefs.doubleSpacePeriodEnabled = isChecked
+        }
+        binding.swSpellChecker.setOnCheckedChangeListener { _, isChecked -> prefs.spellCheckerEnabled = isChecked }
+        binding.swGrammarCheck.setOnCheckedChangeListener { _, isChecked -> prefs.grammarCheckEnabled = isChecked }
+        binding.swBlockOffensive.setOnCheckedChangeListener { _, isChecked -> prefs.blockOffensiveSuggestions = isChecked }
+        binding.swSuggestionBar.setOnCheckedChangeListener { _, isChecked -> prefs.suggestionBarEnabled = isChecked }
+        binding.swWordSuggestions.setOnCheckedChangeListener { _, isChecked -> prefs.wordSuggestionsEnabled = isChecked }
+        binding.swNextWordSuggestions.setOnCheckedChangeListener { _, isChecked -> prefs.nextWordSuggestionsEnabled = isChecked }
+        binding.swContactSuggestions.setOnCheckedChangeListener { _, isChecked -> prefs.contactSuggestionsEnabled = isChecked }
+
+        binding.swGestureTrail.setOnCheckedChangeListener { _, isChecked -> prefs.gestureTrailEnabled = isChecked }
+        binding.swSwipeDelete.setOnCheckedChangeListener { _, isChecked -> prefs.swipeDeleteEnabled = isChecked }
+        binding.swSwipeCursor.setOnCheckedChangeListener { _, isChecked -> prefs.swipeCursorControlEnabled = isChecked }
+
+        binding.swClipInSuggestions.setOnCheckedChangeListener { _, isChecked -> prefs.clipboardInSuggestionsEnabled = isChecked }
+        binding.swClipSmartExtract.setOnCheckedChangeListener { _, isChecked -> prefs.clipboardSmartExtractEnabled = isChecked }
+        binding.swClipScreenshots.setOnCheckedChangeListener { _, isChecked -> prefs.clipboardSaveScreenshotsEnabled = isChecked }
+
+        binding.swFloatingMode.setOnCheckedChangeListener { _, isChecked -> prefs.floatingModeEnabled = isChecked }
+        binding.sliderFloatingWidth.addOnChangeListener { _, value, _ ->
+            val dp = value.toInt()
+            prefs.floatingWidthDp = dp
+            binding.tvFloatingWidthValue.text = "Ancho flotante: $dp dp"
+        }
+        binding.btnResetFloating.setOnClickListener {
+            prefs.resetFloatingLayout()
+            binding.sliderFloatingWidth.value = prefs.floatingWidthDp.toFloat()
+            binding.tvFloatingWidthValue.text = "Ancho flotante: ${prefs.floatingWidthDp} dp"
+            Toast.makeText(this, "Tamaño y posición restablecidos.", Toast.LENGTH_SHORT).show()
         }
     }
 

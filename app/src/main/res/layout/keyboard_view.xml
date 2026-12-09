@@ -199,5 +199,152 @@
                 android:layout_height="0dp" />
         </com.exear11code.keyboard.ime.GestureKeyboardContainer>
 
+        <!-- Barra inferior para modo flotante (arrastrar / restablecer / redimensionar) -->
+        <LinearLayout
+            android:id="@+id/floatingBottomBar"
+            android:layout_width="match_parent"
+            android:layout_height="30dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="10dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/btnFloatingResizeToggle"
+                android:layout_width="wrap_content"
+                android:layout_height="22dp"
+                android:background="@drawable/bg_key_special_fluent"
+                android:gravity="center"
+                android:paddingHorizontal="8dp"
+                android:text="⤢ Tamaño"
+                android:textColor="@color/kb_key_text"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <View
+                android:id="@+id/floatingDragHandle"
+                android:layout_width="64dp"
+                android:layout_height="5dp"
+                android:background="@drawable/bg_key_special_fluent" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/btnFloatingReset"
+                android:layout_width="wrap_content"
+                android:layout_height="22dp"
+                android:background="@drawable/bg_key_special_fluent"
+                android:gravity="center"
+                android:paddingHorizontal="8dp"
+                android:text="↺ Restablecer"
+                android:textColor="@color/kb_key_text"
+                android:textSize="11sp" />
+        </LinearLayout>
+
     </LinearLayout>
+
+    <!-- Overlay interactivo para redimensionar / mover el teclado -->
+    <FrameLayout
+        android:id="@+id/floatingResizeOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#B310121A"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btnOverlayReset"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/bg_key_special_fluent"
+                android:gravity="center"
+                android:paddingHorizontal="14dp"
+                android:text="↺ Restablecer"
+                android:textColor="@android:color/white"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnOverlayMove"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/bg_key_action_fluent"
+                android:gravity="center"
+                android:text="✥"
+                android:textColor="@android:color/white"
+                android:textSize="18sp" />
+
+            <TextView
+                android:id="@+id/btnOverlayDone"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:background="@drawable/bg_key_action_fluent"
+                android:gravity="center"
+                android:paddingHorizontal="16dp"
+                android:text="✓ Listo"
+                android:textColor="@android:color/white"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/handleResizeNW"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="top|start"
+            android:gravity="center"
+            android:text="⌜"
+            android:textColor="#A78BFA"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/handleResizeNE"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="top|end"
+            android:gravity="center"
+            android:text="⌝"
+            android:textColor="#A78BFA"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/handleResizeSW"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="bottom|start"
+            android:gravity="center"
+            android:text="⌞"
+            android:textColor="#A78BFA"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/handleResizeSE"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="bottom|end"
+            android:gravity="center"
+            android:text="⌟"
+            android:textColor="#A78BFA"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+    </FrameLayout>
 </FrameLayout>

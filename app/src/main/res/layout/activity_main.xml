@@ -712,6 +712,331 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- Tarjeta 6: Correcciones y sugerencias -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Exear.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="14dp">
+                <LinearLayout
+                    android:id="@+id/headerSecCorrections"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Correcciones y sugerencias"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Ortografía, gramática y barra de sugerencias"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/arrowSecCorrections"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="▾"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="18sp" />
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/contentSecCorrections"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swSpellChecker"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Corrector ortográfico (subrayar errores)"
+                        android:textColor="@color/text_primary" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swGrammarCheck"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Revisión gramatical"
+                        android:textColor="@color/text_primary" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swBlockOffensive"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="No sugerir palabras ofensivas"
+                        android:textColor="@color/text_primary" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swSuggestionBar"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Barra de sugerencias"
+                        android:textColor="@color/text_primary" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swWordSuggestions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Sugerencias de palabras"
+                        android:textColor="@color/text_primary" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swNextWordSuggestions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Sugerencias de próxima palabra"
+                        android:textColor="@color/text_primary" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swContactSuggestions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Sugerencia de contactos"
+                        android:textColor="@color/text_primary" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Tarjeta 7: Escritura gestual -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Exear.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="14dp">
+                <LinearLayout
+                    android:id="@+id/headerSecGestures"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Escritura gestual"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Rastro, borrado por palabra y control del cursor"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/arrowSecGestures"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="▾"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="18sp" />
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/contentSecGestures"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swGestureTrail"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Rastro de deslizamiento"
+                        android:textColor="@color/text_primary" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swSwipeDelete"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Borrar con deslizamiento (desde Borrar)"
+                        android:textColor="@color/text_primary" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swSwipeCursor"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Control del cursor con deslizamiento (Espacio)"
+                        android:textColor="@color/text_primary" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Tarjeta 8: Portapapeles -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Exear.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="14dp">
+                <LinearLayout
+                    android:id="@+id/headerSecClipboard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Portapapeles inteligente"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Sugerencias recientes, teléfonos y capturas"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/arrowSecClipboard"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="▾"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="18sp" />
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/contentSecClipboard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swClipInSuggestions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Mostrar textos copiados recientemente en sugerencias"
+                        android:textColor="@color/text_primary" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swClipSmartExtract"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Extraer direcciones y teléfonos del texto copiado"
+                        android:textColor="@color/text_primary" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swClipScreenshots"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Guardar capturas de pantalla recientes"
+                        android:textColor="@color/text_primary" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Tarjeta 9: Teclado flotante y tamaño -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Exear.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="14dp">
+                <LinearLayout
+                    android:id="@+id/headerSecFloating"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Teclado flotante y tamaño"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Ejecutar flotante, mover y adaptar tamaño"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/arrowSecFloating"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="▾"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="18sp" />
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/contentSecFloating"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swFloatingMode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Ejecutar en modo flotante"
+                        android:textColor="@color/text_primary" />
+                    <TextView
+                        android:id="@+id/tvFloatingWidthValue"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Ancho flotante: 310 dp"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/sliderFloatingWidth"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:stepSize="10"
+                        android:valueFrom="220"
+                        android:valueTo="420" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnResetFloating"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Restablecer tamaño y posición" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- Botón Información y Versión -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAbout"
