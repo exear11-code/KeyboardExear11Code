@@ -29,7 +29,7 @@ class KeyboardPrefs(context: Context) {
 
     var keyHeightDp: Int
         get() = prefs.getInt(KEY_HEIGHT_DP, 48)
-        set(value) = prefs.edit().putInt(KEY_HEIGHT_DP, value.coerceIn(40, 64)).apply()
+        set(value) = prefs.edit().putInt(KEY_HEIGHT_DP, value.coerceIn(34, 64)).apply()
 
     var longPressMs: Int
         get() = prefs.getInt(KEY_LONG_PRESS_MS, 380)

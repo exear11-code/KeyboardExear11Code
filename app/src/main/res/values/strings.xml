@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Keyboard exear11-code</string>
     <string name="app_tagline">Teclado inteligente con estética Windows 11</string>
-    <string name="stage_badge">Etapa 7.5 · Fluidez, Gestual y Diccionario</string>
+    <string name="stage_badge">Etapa 7.6 · Stickers, Puteadas 4x y Altura</string>
 
     <string name="subtype_es_la">Español (Latinoamérica / Argentina)</string>
     <string name="subtype_en_us">English (US)</string>
@@ -32,7 +32,7 @@
 
     <string name="about_title">Información y versión</string>
     <string name="btn_about">Información, versión y hoja de ruta</string>
-    <string name="about_version_label">Versión: 1.7.0-etapa75</string>
+    <string name="about_version_label">Versión: 1.8.0-etapa76</string>
     <string name="about_package_label">Paquete: com.exear11code.keyboard</string>
     <string name="about_compat_label">Compatibilidad: Android 10 (API 29) en adelante</string>
     <string name="about_privacy_title">Privacidad y Respaldos en Etapa 7</string>

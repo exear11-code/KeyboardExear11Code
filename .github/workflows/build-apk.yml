@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-apk:
-    name: Build Android APK (Etapa 7.5)
+    name: Build Android APK (Etapa 7.6)
     runs-on: ubuntu-latest
 
     steps:
@@ -31,11 +31,11 @@ jobs:
       - name: Renombrar APK de salida
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/KeyboardExear11Code-Etapa75.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/KeyboardExear11Code-Etapa76.apk
 
       - name: Subir APK como artefacto descargable
         uses: actions/upload-artifact@v4
         with:
-          name: KeyboardExear11Code-Etapa75-APK
-          path: dist/KeyboardExear11Code-Etapa75.apk
+          name: KeyboardExear11Code-Etapa76-APK
+          path: dist/KeyboardExear11Code-Etapa76.apk
           retention-days: 30

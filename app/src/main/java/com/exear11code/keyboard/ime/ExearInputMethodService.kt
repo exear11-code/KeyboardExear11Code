@@ -57,6 +57,8 @@ import com.exear11code.keyboard.tools.ClipboardHistoryStore
 import com.exear11code.keyboard.tools.EmojiCatalog
 import com.exear11code.keyboard.tools.MiniCalculator
 import com.exear11code.keyboard.tools.PuteadaGenerator
+import com.exear11code.keyboard.tools.PuteadaLang
+import com.exear11code.keyboard.ui.StickerAudioStudioActivity
 import com.exear11code.keyboard.ui.MainActivity
 import com.exear11code.keyboard.ui.VoicePermissionActivity
 import java.io.File
@@ -65,7 +67,7 @@ import java.util.concurrent.Executors
 class ExearInputMethodService : InputMethodService() {
 
     private enum class ShiftState { OFF, ON, CAPS_LOCK }
-    private enum class ActiveToolPanel { NONE, MENU, EMOJI, CLIPBOARD_EDIT, CALCULATOR, QUICK_AI }
+    private enum class ActiveToolPanel { NONE, MENU, EMOJI, CLIPBOARD_EDIT, CALCULATOR, QUICK_AI, PUTEADA }
 
     private data class QuickToolDef(val id: String, val icon: String, val label: String)
 
@@ -78,6 +80,7 @@ class ExearInputMethodService : InputMethodService() {
         QuickToolDef("quick_ai", "✨", "Quick IA"),
         QuickToolDef("hand", "📐", "Mano"),
         QuickToolDef("puteada", "🤬", "PUTEADA"),
+        QuickToolDef("stickers", "🎵", "Stickers"),
         QuickToolDef("theme", "🎨", "Tema"),
         QuickToolDef("lang", "🌐", "Idioma"),
         QuickToolDef("settings", "⚙", "Ajustes")
@@ -243,6 +246,26 @@ class ExearInputMethodService : InputMethodService() {
             smartSuggestionBanner.visibility = View.GONE
         }
 
+        keyboardFrame.layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        rowsContainer.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            val h = (bottom - top).coerceAtLeast(0)
+            val lp = swipeTrailOverlay.layoutParams
+            if (lp != null && lp.height != h) {
+                lp.height = h
+                swipeTrailOverlay.layoutParams = lp
+            }
+        }
+        keyboardRoot.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            val h = (bottom - top).coerceAtLeast(0)
+            val lp = ivKeyboardBg.layoutParams
+            if (lp != null && lp.height != h) {
+                lp.height = h
+                ivKeyboardBg.layoutParams = lp
+            }
+        }
         setupGestureTyping()
         syncModeWithPrefs()
         applyHandModeLayout()
@@ -427,7 +450,14 @@ class ExearInputMethodService : InputMethodService() {
             "calc" -> toggleToolPanel(ActiveToolPanel.CALCULATOR)
             "quick_ai" -> toggleToolPanel(ActiveToolPanel.QUICK_AI)
             "hand" -> cycleHandMode()
-            "puteada" -> insertPuteada()
+            "puteada" -> toggleToolPanel(ActiveToolPanel.PUTEADA)
+            "stickers" -> {
+                activePanel = ActiveToolPanel.NONE
+                renderToolPanel()
+                startActivity(Intent(this, StickerAudioStudioActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+            }
             "theme" -> cycleWindowsTheme()
             "lang" -> toggleLanguage()
             "settings" -> {
@@ -438,9 +468,9 @@ class ExearInputMethodService : InputMethodService() {
         }
     }
 
-    private fun insertPuteada() {
+    private fun insertPuteada(lang: PuteadaLang) {
         val ic = currentInputConnection ?: return
-        val frase = PuteadaGenerator.generar()
+        val frase = PuteadaGenerator.generar(lang)
         val before = ic.getTextBeforeCursor(4, 0)?.toString().orEmpty()
         val space = if (before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
         ic.commitText("$space$frase ", 1)
@@ -514,6 +544,7 @@ class ExearInputMethodService : InputMethodService() {
                 ActiveToolPanel.CLIPBOARD_EDIT -> "📋 Portapapeles y Edición"
                 ActiveToolPanel.CALCULATOR -> "🧮 Calculadora Integrada"
                 ActiveToolPanel.QUICK_AI -> "✨ EXEAR QUICK AI"
+                ActiveToolPanel.PUTEADA -> "🤬 Elegí idioma de Puteada"
                 ActiveToolPanel.NONE -> ""
             }
             setTextColor(activeTheme.keyTextColor)
@@ -576,6 +607,7 @@ class ExearInputMethodService : InputMethodService() {
             ActiveToolPanel.CLIPBOARD_EDIT -> buildClipboardEditPanel()
             ActiveToolPanel.CALCULATOR -> buildCalculatorPanel()
             ActiveToolPanel.QUICK_AI -> buildQuickAiPanel()
+            ActiveToolPanel.PUTEADA -> buildPuteadaPanel()
             ActiveToolPanel.NONE -> Unit
         }
     }
@@ -617,6 +649,35 @@ class ExearInputMethodService : InputMethodService() {
                         } else {
                             executeQuickTool(tool.id)
                         }
+                    }
+                }
+                row.addView(btn)
+            }
+            toolPanelContainer.addView(row)
+        }
+    }
+
+    private fun buildPuteadaPanel() {
+        for (chunk in PuteadaLang.entries.chunked(2)) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (lang in chunk) {
+                val btn = TextView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, dpToPx(46f), 1f).apply {
+                        setMargins(dpToPx(3f), dpToPx(3f), dpToPx(3f), dpToPx(3f))
+                    }
+                    gravity = Gravity.CENTER
+                    text = lang.label
+                    textSize = 12.5f
+                    setTextColor(activeTheme.keyTextColor)
+                    background = ThemeDrawableFactory.buildKeyDrawable(
+                        this@ExearInputMethodService,
+                        activeTheme,
+                        activeTheme.keyColor,
+                        activeTheme.keyPressedColor
+                    )
+                    setOnClickListener {
+                        provideFeedback()
+                        insertPuteada(lang)
                     }
                 }
                 row.addView(btn)

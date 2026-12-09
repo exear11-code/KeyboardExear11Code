@@ -8,7 +8,7 @@
     <ImageView
         android:id="@+id/ivKeyboardBg"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
         android:contentDescription="@null"
         android:scaleType="centerCrop"
         android:visibility="gone" />
@@ -196,7 +196,7 @@
             <com.exear11code.keyboard.ime.SwipeTrailOverlayView
                 android:id="@+id/swipeTrailOverlay"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+                android:layout_height="0dp" />
         </com.exear11code.keyboard.ime.GestureKeyboardContainer>
 
     </LinearLayout>

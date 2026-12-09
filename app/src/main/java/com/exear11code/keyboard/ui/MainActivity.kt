@@ -133,7 +133,8 @@ class MainActivity : AppCompatActivity() {
             "calc" to "🧮 Calculadora",
             "quick_ai" to "✨ Quick IA",
             "hand" to "📐 Modo una mano",
-            "puteada" to "🤬 PUTEADA (Arg + Quechua)",
+            "puteada" to "🤬 PUTEADA (4 idiomas)",
+            "stickers" to "🎵 Stickers WhatsApp",
             "theme" to "🎨 Cambiar Tema",
             "lang" to "🌐 Cambiar Idioma",
             "settings" to "⚙ Ajustes de la app"

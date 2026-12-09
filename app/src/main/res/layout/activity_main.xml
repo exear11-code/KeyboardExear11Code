@@ -682,8 +682,8 @@
                         android:id="@+id/sliderHeight"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:stepSize="4"
-                        android:valueFrom="40"
+                        android:stepSize="2"
+                        android:valueFrom="34"
                         android:valueTo="64" />
 
                     <com.google.android.material.materialswitch.MaterialSwitch
