@@ -139,6 +139,11 @@ class ExearInputMethodService : InputMethodService() {
 
     private val keyViews = mutableListOf<Pair<KeySpec, TextView>>()
     private var accentPopup: PopupWindow? = null
+    private var undoDialogPopup: PopupWindow? = null
+    private var lastAutoCorrectOriginal: String? = null
+    private var lastAutoCorrectCorrected: String? = null
+    private var lastAutoCorrectSeparator: String = ""
+    private val sessionIgnoredAutoCorrects = mutableSetOf<String>()
 
     // Estado para escritura gestual (Swipe)
     private val swipedChars = mutableListOf<Char>()
@@ -1514,10 +1519,14 @@ class ExearInputMethodService : InputMethodService() {
         val before = ic.getTextBeforeCursor(40, 0)?.toString().orEmpty()
         val currentWord = memoryEngine.extractCurrentWord(before)
         if (currentWord.length < 2) return false
+        if (sessionIgnoredAutoCorrects.contains(currentWord.lowercase())) return false
         val corrected = ExearDictionary.autoCorrectOnCommit(currentWord) ?: return false
         if (corrected == currentWord) return false
         ic.deleteSurroundingText(currentWord.length, 0)
         ic.commitText(corrected, 1)
+        lastAutoCorrectOriginal = currentWord
+        lastAutoCorrectCorrected = corrected
+        lastAutoCorrectSeparator = ""
         return true
     }
 
@@ -1525,13 +1534,22 @@ class ExearInputMethodService : InputMethodService() {
         val ic = currentInputConnection ?: return
         val profile = personalitiesManager.getActivePersonality()
         lastSwipeAlternatives.clear()
+        var didAutoCorrect = false
         if (raw in listOf(".", ",", "!", "?", ";", ":")) {
-            tryAutoCorrectCurrentWord()
+            didAutoCorrect = tryAutoCorrectCurrentWord()
             val beforeWord = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
             memoryEngine.learnFromCommittedText(beforeWord, isSensitiveField, prefs.aiMemoryEnabled, profile.id, profile.learningEnabled)
+        } else {
+            lastAutoCorrectOriginal = null
+            lastAutoCorrectCorrected = null
+            lastAutoCorrectSeparator = ""
+            dismissUndoDialogPopup()
         }
         val textToCommit = if (shiftState != ShiftState.OFF) raw.uppercase() else raw
         ic.commitText(textToCommit, 1)
+        if (didAutoCorrect) {
+            lastAutoCorrectSeparator = textToCommit
+        }
         if (shiftState == ShiftState.ON) {
             shiftState = ShiftState.OFF
             refreshKeyLabels()
@@ -1564,7 +1582,7 @@ class ExearInputMethodService : InputMethodService() {
             }
             KeyType.SPACE -> {
                 val ic = currentInputConnection ?: return
-                tryAutoCorrectCurrentWord()
+                val didAutoCorrect = tryAutoCorrectCurrentWord()
                 val before = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
                 memoryEngine.learnFromCommittedText(before, isSensitiveField, prefs.aiMemoryEnabled, profile.id, profile.learningEnabled)
                 val now = System.currentTimeMillis()
@@ -1572,6 +1590,9 @@ class ExearInputMethodService : InputMethodService() {
                     if (before.endsWith(" ") && before.length >= 2 && before[before.length - 2] != ' ') {
                         ic.deleteSurroundingText(1, 0)
                         ic.commitText(". ", 1)
+                        lastAutoCorrectOriginal = null
+                        lastAutoCorrectCorrected = null
+                        lastAutoCorrectSeparator = ""
                         lastSpaceTapTime = 0L
                         updateAutoCaps(currentInputEditorInfo)
                         refreshKeyLabels()
@@ -1580,6 +1601,14 @@ class ExearInputMethodService : InputMethodService() {
                     }
                 }
                 ic.commitText(" ", 1)
+                if (didAutoCorrect) {
+                    lastAutoCorrectSeparator = " "
+                } else {
+                    lastAutoCorrectOriginal = null
+                    lastAutoCorrectCorrected = null
+                    lastAutoCorrectSeparator = ""
+                    dismissUndoDialogPopup()
+                }
                 lastSpaceTapTime = now
                 updateAutoCaps(currentInputEditorInfo)
                 refreshKeyLabels()
@@ -1610,10 +1639,149 @@ class ExearInputMethodService : InputMethodService() {
         val ic = currentInputConnection ?: return
         lastSwipeAlternatives.clear()
         val selected = ic.getSelectedText(0)
-        if (!selected.isNullOrEmpty()) ic.commitText("", 1) else ic.deleteSurroundingText(1, 0)
+        if (selected.isNullOrEmpty()) {
+            val orig = lastAutoCorrectOriginal
+            val corr = lastAutoCorrectCorrected
+            if (orig != null && corr != null) {
+                val before = ic.getTextBeforeCursor(60, 0)?.toString().orEmpty()
+                val fullTarget = corr + lastAutoCorrectSeparator
+                val matchLen = when {
+                    lastAutoCorrectSeparator.isNotEmpty() && before.endsWith(fullTarget) -> fullTarget.length
+                    before.endsWith(corr) -> corr.length
+                    else -> 0
+                }
+                if (matchLen > 0) {
+                    ic.deleteSurroundingText(matchLen, 0)
+                    ic.commitText(orig, 1)
+                    lastAutoCorrectOriginal = null
+                    lastAutoCorrectCorrected = null
+                    lastAutoCorrectSeparator = ""
+                    updateAutoCaps(currentInputEditorInfo)
+                    refreshKeyLabels()
+                    refreshSuggestions()
+                    showUndoAutoCorrectDialog(orig, corr)
+                    return
+                }
+            }
+            lastAutoCorrectOriginal = null
+            lastAutoCorrectCorrected = null
+            lastAutoCorrectSeparator = ""
+            ic.deleteSurroundingText(1, 0)
+        } else {
+            ic.commitText("", 1)
+        }
         updateAutoCaps(currentInputEditorInfo)
         refreshKeyLabels()
         refreshSuggestions()
+    }
+
+    private fun showUndoAutoCorrectDialog(original: String, corrected: String) {
+        dismissUndoDialogPopup()
+        val anchor = if (::keyboardRoot.isInitialized) keyboardRoot else return
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ThemeDrawableFactory.buildKeyDrawable(
+                this@ExearInputMethodService,
+                activeTheme,
+                activeTheme.panelBgColor,
+                activeTheme.specialKeyColor
+            )
+            setPadding(dpToPx(14f), dpToPx(10f), dpToPx(14f), dpToPx(10f))
+        }
+        val title = TextView(this).apply {
+            text = "¿Mantener texto original?"
+            setTextColor(activeTheme.keyTextColor)
+            textSize = 14f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        val message = TextView(this).apply {
+            text = "Se restauró «$original» (corregido antes a «$corrected»)."
+            setTextColor(activeTheme.hintTextColor)
+            textSize = 12f
+            setPadding(0, dpToPx(3f), 0, dpToPx(8f))
+        }
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+        }
+        val btnKeep = TextView(this).apply {
+            text = "Mantener «$original»"
+            setTextColor(activeTheme.keyTextColor)
+            textSize = 12f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            background = ThemeDrawableFactory.buildKeyDrawable(
+                this@ExearInputMethodService,
+                activeTheme,
+                activeTheme.accentColor,
+                activeTheme.accentColor
+            )
+            setPadding(dpToPx(10f), dpToPx(6f), dpToPx(10f), dpToPx(6f))
+            setOnClickListener {
+                sessionIgnoredAutoCorrects.add(original.lowercase())
+                val profile = personalitiesManager.getActivePersonality()
+                memoryEngine.learnFromCommittedText(
+                    "$original ",
+                    isSensitiveField,
+                    prefs.aiMemoryEnabled,
+                    profile.id,
+                    profile.learningEnabled
+                )
+                dismissUndoDialogPopup()
+            }
+        }
+        val btnRevert = TextView(this).apply {
+            text = "Usar «$corrected»"
+            setTextColor(activeTheme.keyTextColor)
+            textSize = 12f
+            background = ThemeDrawableFactory.buildKeyDrawable(
+                this@ExearInputMethodService,
+                activeTheme,
+                activeTheme.specialKeyColor,
+                activeTheme.specialKeyColor
+            )
+            setPadding(dpToPx(10f), dpToPx(6f), dpToPx(10f), dpToPx(6f))
+            setOnClickListener {
+                val ic = currentInputConnection
+                if (ic != null) {
+                    val before = ic.getTextBeforeCursor(60, 0)?.toString().orEmpty()
+                    if (before.endsWith(original)) {
+                        ic.deleteSurroundingText(original.length, 0)
+                        ic.commitText("$corrected ", 1)
+                    }
+                }
+                dismissUndoDialogPopup()
+            }
+        }
+        val spacer = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dpToPx(8f), 1)
+        }
+        btnRow.addView(btnRevert)
+        btnRow.addView(spacer)
+        btnRow.addView(btnKeep)
+        card.addView(title)
+        card.addView(message)
+        card.addView(btnRow)
+
+        val popup = PopupWindow(
+            card,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            false
+        ).apply {
+            isOutsideTouchable = true
+            elevation = 14f
+        }
+        undoDialogPopup = popup
+        anchor.post {
+            if (anchor.isAttachedToWindow) {
+                popup.showAtLocation(anchor, Gravity.CENTER, 0, 0)
+            }
+        }
+    }
+
+    private fun dismissUndoDialogPopup() {
+        undoDialogPopup?.dismiss()
+        undoDialogPopup = null
     }
 
     private fun stopBackspaceRepeat() {

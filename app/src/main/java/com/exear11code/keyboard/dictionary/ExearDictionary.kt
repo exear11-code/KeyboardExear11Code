@@ -235,7 +235,37 @@ object ExearDictionary {
         "otoño" to "otoño",
         "pequeño" to "pequeño",
         "compañero" to "compañero",
-        "enseñar" to "enseñar"
+        "enseñar" to "enseñar",
+        "nesecito" to "necesito",
+        "nesesito" to "necesito",
+        "exelente" to "excelente",
+        "conoser" to "conocer",
+        "empesar" to "empezar",
+        "mensage" to "mensaje",
+        "diferensia" to "diferencia",
+        "desicion" to "decisión",
+        "desición" to "decisión",
+        "ocacion" to "ocasión",
+        "ocación" to "ocasión",
+        "atravez" to "a través",
+        "derrepente" to "de repente",
+        "enseguida" to "enseguida",
+        "aver" to "a ver",
+        "haci" to "así",
+        "hasí" to "así",
+        "tambiem" to "también",
+        "tampoko" to "tampoco",
+        "porfavor" to "por favor",
+        "alfin" to "al fin",
+        "ojala" to "ojalá",
+        "qizas" to "quizás",
+        "quisas" to "quizás",
+        "quizas" to "quizás",
+        "tubiera" to "tuviera",
+        "estubo" to "estuvo",
+        "andubo" to "anduvo",
+        "tubimos" to "tuvimos",
+        "despues" to "después"
     )
 
     // Vocabulario base Español (RAE)
@@ -339,6 +369,10 @@ object ExearDictionary {
         list
     }
 
+    private val exactLowerSet: Set<String> by lazy {
+        allEntries.map { it.first.lowercase() }.toHashSet()
+    }
+
     private val normalizedIndex: Map<String, Pair<String, String>> by lazy {
         val map = HashMap<String, Pair<String, String>>(allEntries.size * 2)
         for (entry in allEntries) {
@@ -370,34 +404,98 @@ object ExearDictionary {
         val directAccent = accentCorrections[lower]
         if (directAccent != null && directAccent != lower) return matchCase(word, directAccent)
 
+        if (exactLowerSet.contains(lower)) return null
+
         val norm = normalize(lower)
         val indexed = normalizedIndex[norm]?.first
-        if (indexed != null && !indexed.equals(word, ignoreCase = false)) {
-            if (normalize(indexed) == norm && indexed.lowercase() != lower) {
-                return matchCase(word, indexed)
-            }
+        if (indexed != null && indexed.lowercase() != lower) {
+            return matchCase(word, indexed)
         }
         return null
     }
 
     fun autoCorrectOnCommit(word: String): String? {
         if (word.length < 2 || word.any { it.isDigit() }) return null
-        // 1. Exact accent or common typo
+        val lower = word.lowercase()
+
         findExactAccentOrTypoCorrection(word)?.let { return it }
 
-        // 2. If word is already known in dictionary, do not touch
+        if (exactLowerSet.contains(lower)) return null
+
         val norm = normalize(word)
         if (normalizedIndex.containsKey(norm)) return null
 
-        // 3. Distance-1 unambiguous correction for words >= 4 chars
         if (norm.length >= 4) {
-            val candidates = suggestCorrections(word, limit = 2)
-            val best = candidates.firstOrNull()
-            if (best != null && best.score <= 1) {
-                return matchCase(word, best.word)
+            val best = findBestOrthographicMatch(norm)
+            if (best != null) {
+                return matchCase(word, best)
             }
         }
         return null
+    }
+
+    private fun findBestOrthographicMatch(normInput: String): String? {
+        var bestWord: String? = null
+        var bestScore = Int.MAX_VALUE
+        for ((candidate, _) in allEntries) {
+            val wNorm = normalize(candidate)
+            if (abs(wNorm.length - normInput.length) > 2) continue
+            val d = damerauLevenshtein(normInput, wNorm)
+            if (d == 0 || d > 2) continue
+            val orthoScore = orthographicCost(normInput, wNorm, d)
+            if (orthoScore <= 2 && orthoScore < bestScore) {
+                bestScore = orthoScore
+                bestWord = candidate
+            }
+        }
+        return bestWord
+    }
+
+    private fun orthographicCost(a: String, b: String, rawDist: Int): Int {
+        if (rawDist == 1) {
+            return if (abs(a.length - b.length) == 1 && hasOnlySilentHOrRepeatDiff(a, b)) 1 else 2
+        }
+        if (a.length == b.length) {
+            var diffs = 0
+            var phoneticDiffs = 0
+            for (i in a.indices) {
+                if (a[i] != b[i]) {
+                    diffs++
+                    if (isSpanishPhoneticPair(a[i], b[i])) phoneticDiffs++
+                }
+            }
+            if (diffs == phoneticDiffs && diffs <= 2) return 2
+        }
+        return 99
+    }
+
+    private fun hasOnlySilentHOrRepeatDiff(a: String, b: String): Boolean {
+        val longer = if (a.length > b.length) a else b
+        val shorter = if (a.length > b.length) b else a
+        for (i in longer.indices) {
+            val without = longer.removeRange(i, i + 1)
+            if (without == shorter) {
+                val ch = longer[i]
+                if (ch == 'h') return true
+                if (i > 0 && longer[i - 1] == ch) return true
+                if (i + 1 < longer.length && longer[i + 1] == ch) return true
+            }
+        }
+        return false
+    }
+
+    private fun isSpanishPhoneticPair(c1: Char, c2: Char): Boolean {
+        val pairs = setOf(
+            'b' to 'v', 'v' to 'b',
+            'c' to 's', 's' to 'c',
+            'c' to 'z', 'z' to 'c',
+            's' to 'z', 'z' to 's',
+            'g' to 'j', 'j' to 'g',
+            'i' to 'y', 'y' to 'i',
+            'k' to 'q', 'q' to 'k',
+            'k' to 'c', 'c' to 'k'
+        )
+        return (c1 to c2) in pairs
     }
 
     fun suggestCorrections(word: String, limit: Int = 3): List<DictionaryMatch> {
