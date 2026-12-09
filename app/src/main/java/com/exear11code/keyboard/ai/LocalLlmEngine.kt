@@ -98,9 +98,12 @@ object LocalLlmEngine {
                 .build()
 
             val formattedPrompt = formatPrompt(family, systemInstruction, userText)
-            val response = LlmInferenceSession.createFromOptions(engine, sessionOptions).use { session ->
+            val session = LlmInferenceSession.createFromOptions(engine, sessionOptions)
+            val response = try {
                 session.addQueryChunk(formattedPrompt)
                 session.generateResponse().orEmpty().trim()
+            } finally {
+                session.close()
             }
             val cleaned = cleanModelOutput(response)
             if (cleaned.isEmpty()) {

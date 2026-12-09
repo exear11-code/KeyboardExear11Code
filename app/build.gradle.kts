@@ -56,9 +56,6 @@ android {
         buildConfig = true
     }
 
-    androidResources {
-        noCompress += listOf("tflite", "task", "bin")
-    }
 }
 
 dependencies {
