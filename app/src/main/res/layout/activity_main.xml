@@ -714,7 +714,10 @@
 
         <!-- Tarjeta 6: Correcciones y sugerencias -->
         <com.google.android.material.card.MaterialCardView
-            style="@style/Widget.Exear.Card"
+            app:cardBackgroundColor="#181C24"
+            app:cardCornerRadius="16dp"
+            app:strokeColor="#2A3142"
+            app:strokeWidth="1dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp">
@@ -811,7 +814,10 @@
 
         <!-- Tarjeta 7: Escritura gestual -->
         <com.google.android.material.card.MaterialCardView
-            style="@style/Widget.Exear.Card"
+            app:cardBackgroundColor="#181C24"
+            app:cardCornerRadius="16dp"
+            app:strokeColor="#2A3142"
+            app:strokeWidth="1dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp">
@@ -884,7 +890,10 @@
 
         <!-- Tarjeta 8: Portapapeles -->
         <com.google.android.material.card.MaterialCardView
-            style="@style/Widget.Exear.Card"
+            app:cardBackgroundColor="#181C24"
+            app:cardCornerRadius="16dp"
+            app:strokeColor="#2A3142"
+            app:strokeWidth="1dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp">
@@ -957,7 +966,10 @@
 
         <!-- Tarjeta 9: Teclado flotante y tamaño -->
         <com.google.android.material.card.MaterialCardView
-            style="@style/Widget.Exear.Card"
+            app:cardBackgroundColor="#181C24"
+            app:cardCornerRadius="16dp"
+            app:strokeColor="#2A3142"
+            app:strokeWidth="1dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp">
