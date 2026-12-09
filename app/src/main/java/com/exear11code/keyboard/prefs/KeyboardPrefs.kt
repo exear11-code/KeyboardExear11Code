@@ -235,5 +235,23 @@ class KeyboardPrefs(context: Context) {
         private const val KEY_HAND_MODE = "layout_hand_mode"
         private const val KEY_THEME_JSON = "theme_config_json"
         private const val KEY_CUSTOM_BG_PATH = "custom_bg_image_path"
+        private const val KEY_SPELL_CHECKER = "spell_checker_enabled"
+        private const val KEY_GRAMMAR_CHECK = "grammar_check_enabled"
+        private const val KEY_BLOCK_OFFENSIVE = "block_offensive_suggestions"
+        private const val KEY_SUGGESTION_BAR = "suggestion_bar_enabled"
+        private const val KEY_WORD_SUGGESTIONS = "word_suggestions_enabled"
+        private const val KEY_NEXT_WORD_SUGGESTIONS = "next_word_suggestions_enabled"
+        private const val KEY_CONTACT_SUGGESTIONS = "contact_suggestions_enabled"
+        private const val KEY_GESTURE_TRAIL = "gesture_trail_enabled"
+        private const val KEY_SWIPE_DELETE = "swipe_delete_enabled"
+        private const val KEY_SWIPE_CURSOR = "swipe_cursor_control_enabled"
+        private const val KEY_CLIP_IN_SUGGESTIONS = "clipboard_in_suggestions_enabled"
+        private const val KEY_CLIP_SMART_EXTRACT = "clipboard_smart_extract_enabled"
+        private const val KEY_CLIP_SAVE_SCREENSHOTS = "clipboard_save_screenshots_enabled"
+        private const val KEY_FLOATING_MODE = "floating_mode_enabled"
+        private const val KEY_FLOATING_WIDTH_DP = "floating_width_dp"
+        private const val KEY_FLOATING_X = "floating_x_px"
+        private const val KEY_FLOATING_Y = "floating_y_px"
+
     }
 }
