@@ -395,7 +395,7 @@ class ExearInputMethodService : InputMethodService() {
                     "mic" -> if (isListeningVoice) "🔴" else "🎙️"
                     else -> def.icon
                 }
-                textSize = if (id in listOf("lang", "theme")) 10spOrPx() else 12.5f
+                textSize = if (id in listOf("lang", "theme")) 10f else 12.5f
                 setTextColor(activeTheme.keyTextColor)
                 background = ThemeDrawableFactory.buildKeyDrawable(
                     this@ExearInputMethodService,
@@ -411,9 +411,6 @@ class ExearInputMethodService : InputMethodService() {
             pinnedToolsContainer.addView(btn)
         }
     }
-
-    private fun Float.spToF(): Float = this
-    private fun Int.spOrPx(): Float = 10f
 
     private fun executeQuickTool(id: String) {
         when (id) {
