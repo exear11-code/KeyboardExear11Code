@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Keyboard exear11-code</string>
     <string name="app_tagline">Teclado inteligente con estética Windows 11</string>
-    <string name="stage_badge">v2.0 · Edición Definitiva</string>
+    <string name="stage_badge">v2.1 · MediaPipe LLM + Diccionario</string>
 
     <string name="subtype_es_la">Español (Latinoamérica / Argentina)</string>
     <string name="subtype_en_us">English (US)</string>
@@ -32,7 +32,7 @@
 
     <string name="about_title">Información y versión</string>
     <string name="btn_about">Información, versión y hoja de ruta</string>
-    <string name="about_version_label">Versión: 2.0.0 (Edición Final)</string>
+    <string name="about_version_label">Versión: 2.1.0 (MediaPipe LLM)</string>
     <string name="about_package_label">Paquete: com.exear11code.keyboard</string>
     <string name="about_compat_label">Compatibilidad: Android 10 (API 29) en adelante</string>
     <string name="about_privacy_title">Seguridad y Privacidad Final</string>

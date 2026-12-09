@@ -31,11 +31,11 @@ jobs:
       - name: Renombrar APK definitiva
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/KeyboardExear11Code-v2.0-Final.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/KeyboardExear11Code-v2.1-MediaPipe.apk
 
       - name: Subir APK definitiva como artefacto
         uses: actions/upload-artifact@v4
         with:
           name: KeyboardExear11Code-Final-APK
-          path: dist/KeyboardExear11Code-v2.0-Final.apk
+          path: dist/KeyboardExear11Code-v2.1-MediaPipe.apk
           retention-days: 90

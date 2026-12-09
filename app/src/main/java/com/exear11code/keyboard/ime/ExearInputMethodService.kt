@@ -40,6 +40,8 @@ import androidx.core.content.ContextCompat
 import com.exear11code.keyboard.R
 import com.exear11code.keyboard.ai.AiConnectionsStore
 import com.exear11code.keyboard.ai.AiProviderClient
+import com.exear11code.keyboard.ai.LocalLlmEngine
+import com.exear11code.keyboard.ai.LocalLlmFamily
 import com.exear11code.keyboard.dictionary.ExearDictionary
 import com.exear11code.keyboard.memory.ExearMemoryEngine
 import com.exear11code.keyboard.memory.SuggestionItem
@@ -919,11 +921,20 @@ class ExearInputMethodService : InputMethodService() {
         val sourceText = selected.ifBlank { before }.trim()
 
         val cfg = aiStore.getActiveConnectedConfig()
+        val localReady = LocalLlmEngine.isReady(this)
+        val useLocalLlm = localReady && (prefs.strictOfflineMode || cfg == null || !cfg.allowTextSharing)
+        val engineLabel = if (useLocalLlm) {
+            "MediaPipe ${LocalLlmFamily.fromId(prefs.localLlmFamily).displayName} (Offline)"
+        } else {
+            cfg?.provider?.displayName ?: "IA"
+        }
         val statusLabel = TextView(this).apply {
             text = when {
-                prefs.strictOfflineMode -> "🔒 Modo EXEAR OFFLINE estricto activo. Desactivalo en EXEAR PRIVACY CENTER."
-                cfg == null -> "⚠️ Sin proveedor conectado. Configuralo en EXEAR AI CONNECTIONS."
-                !cfg.allowTextSharing -> "⚠️ Activá 'Autorizar envío de texto' en EXEAR AI CONNECTIONS para usar Quick IA."
+                useLocalLlm && sourceText.isEmpty() -> "🧠 $engineLabel listo. Escribí o seleccioná texto para corregir/procesar offline."
+                useLocalLlm -> "🧠 $engineLabel · Texto listo (${sourceText.length} car.):"
+                prefs.strictOfflineMode -> "🔒 Modo OFFLINE estricto. Cargá Gemma 2 / Qwen 2.5 en MediaPipe LLM Local o desactivá Offline."
+                cfg == null -> "⚠️ Sin proveedor conectado ni modelo MediaPipe local cargado."
+                !cfg.allowTextSharing -> "⚠️ Activá 'Autorizar envío de texto' en EXEAR AI CONNECTIONS o usá MediaPipe LLM Local."
                 sourceText.isEmpty() -> "Escribí o seleccioná un texto para procesarlo con ${cfg.provider.displayName}."
                 else -> "Texto listo (${sourceText.length} car.) · Tocá una acción para enviar a ${cfg.provider.displayName}:"
             }
@@ -1020,26 +1031,37 @@ class ExearInputMethodService : InputMethodService() {
                     )
                     setOnClickListener {
                         provideFeedback()
-                        if (prefs.strictOfflineMode || cfg == null || !cfg.allowTextSharing || sourceText.isEmpty()) {
+                        val canCloud = !prefs.strictOfflineMode && cfg != null && cfg.allowTextSharing
+                        if ((!useLocalLlm && !canCloud) || sourceText.isEmpty()) {
                             Toast.makeText(this@ExearInputMethodService, statusLabel.text, Toast.LENGTH_SHORT).show()
                             return@setOnClickListener
                         }
-                        statusLabel.text = "Procesando '$label' con ${cfg.provider.displayName}…"
+                        statusLabel.text = "Procesando '$label' con $engineLabel…"
                         aiExecutor.execute {
-                            val res = AiProviderClient.sendPrompt(
-                                context = this@ExearInputMethodService,
-                                config = cfg,
-                                systemPrompt = prompt,
-                                userPrompt = sourceText
-                            )
+                            val (ok, outText, err) = if (useLocalLlm) {
+                                val r = if (label == "Corregir") {
+                                    LocalLlmEngine.correctSpellingAndGrammar(this@ExearInputMethodService, sourceText)
+                                } else {
+                                    LocalLlmEngine.runPrompt(this@ExearInputMethodService, prompt, sourceText)
+                                }
+                                Triple(r.success, r.text, r.errorMessage)
+                            } else {
+                                val r = AiProviderClient.sendPrompt(
+                                    context = this@ExearInputMethodService,
+                                    config = cfg!!,
+                                    systemPrompt = prompt,
+                                    userPrompt = sourceText
+                                )
+                                Triple(r.success, r.text, r.errorMessage)
+                            }
                             mainHandler.post {
-                                if (res.success) {
-                                    quickAiPendingOutput = res.text
+                                if (ok) {
+                                    quickAiPendingOutput = outText
                                 } else {
                                     quickAiPendingOutput = ""
                                     Toast.makeText(
                                         this@ExearInputMethodService,
-                                        res.errorMessage ?: "Error de IA",
+                                        err ?: "Error de IA",
                                         Toast.LENGTH_LONG
                                     ).show()
                                 }

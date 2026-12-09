@@ -37,6 +37,12 @@
             android:parentActivityName=".ui.MainActivity" />
 
         <activity
+            android:name=".ui.LocalLlmActivity"
+            android:exported="false"
+            android:label="MEDIAPIPE LLM LOCAL"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
             android:name=".ui.AiConnectionsActivity"
             android:exported="false"
             android:label="EXEAR AI CONNECTIONS"

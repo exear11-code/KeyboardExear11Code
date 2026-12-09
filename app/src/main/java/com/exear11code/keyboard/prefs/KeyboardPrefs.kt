@@ -71,6 +71,22 @@ class KeyboardPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_GESTURE_TYPING, true)
         set(value) = prefs.edit().putBoolean(KEY_GESTURE_TYPING, value).apply()
 
+    var localLlmEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LOCAL_LLM_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_LOCAL_LLM_ENABLED, value).apply()
+
+    var localLlmModelPath: String?
+        get() = prefs.getString(KEY_LOCAL_LLM_PATH, null)
+        set(value) = prefs.edit().putString(KEY_LOCAL_LLM_PATH, value).apply()
+
+    var localLlmFamily: String
+        get() = prefs.getString(KEY_LOCAL_LLM_FAMILY, "gemma2_2b") ?: "gemma2_2b"
+        set(value) = prefs.edit().putString(KEY_LOCAL_LLM_FAMILY, value).apply()
+
+    var localLlmBackend: String
+        get() = prefs.getString(KEY_LOCAL_LLM_BACKEND, "CPU") ?: "CPU"
+        set(value) = prefs.edit().putString(KEY_LOCAL_LLM_BACKEND, value).apply()
+
     var pinnedTools: List<String>
         get() {
             val raw = prefs.getString(KEY_PINNED_TOOLS, DEFAULT_PINNED_TOOLS) ?: DEFAULT_PINNED_TOOLS
@@ -133,6 +149,10 @@ class KeyboardPrefs(context: Context) {
         private const val KEY_STRICT_OFFLINE = "strict_offline_mode"
         private const val KEY_AUTO_CORRECT = "auto_correct_enabled"
         private const val KEY_GESTURE_TYPING = "gesture_typing_enabled"
+        private const val KEY_LOCAL_LLM_ENABLED = "local_llm_enabled"
+        private const val KEY_LOCAL_LLM_PATH = "local_llm_model_path"
+        private const val KEY_LOCAL_LLM_FAMILY = "local_llm_family"
+        private const val KEY_LOCAL_LLM_BACKEND = "local_llm_backend"
         private const val KEY_PINNED_TOOLS = "pinned_tools_csv"
         private const val DEFAULT_PINNED_TOOLS = "personality,mic,emoji,clipboard"
         private const val KEY_HAND_MODE = "layout_hand_mode"

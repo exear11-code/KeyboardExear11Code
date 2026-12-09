@@ -15,6 +15,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.exear11code.keyboard.R
 import com.exear11code.keyboard.ai.AiConnectionsStore
+import com.exear11code.keyboard.ai.LocalLlmEngine
+import com.exear11code.keyboard.ai.LocalLlmFamily
 import com.exear11code.keyboard.databinding.ActivityMainBinding
 import com.exear11code.keyboard.ime.ExearInputMethodService
 import com.exear11code.keyboard.personality.PersonalitiesManager
@@ -97,6 +99,10 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnOpenPersonalities.setOnClickListener {
             startActivity(Intent(this, PersonalitiesActivity::class.java))
+        }
+
+        binding.btnOpenLocalLlm.setOnClickListener {
+            startActivity(Intent(this, LocalLlmActivity::class.java))
         }
 
         binding.btnOpenAiConnections.setOnClickListener {
@@ -198,10 +204,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun syncAiStatus() {
         val active = aiStore.getActiveConnectedConfig()
+        val localReady = LocalLlmEngine.isReady(this)
+        val localLabel = if (localReady) " · MediaPipe: ${LocalLlmFamily.fromId(prefs.localLlmFamily).displayName}" else ""
         binding.tvMainAiStatus.text = if (active != null) {
-            "Conectado: ${active.provider.displayName} (${active.model})"
+            "Conectado: ${active.provider.displayName} (${active.model})$localLabel"
+        } else if (localReady) {
+            "Offline con MediaPipe (${LocalLlmFamily.fromId(prefs.localLlmFamily).displayName})"
         } else {
-            "Sin IA conectada (Modo Offline activo)"
+            "Sin IA conectada (Diccionario local activo)"
         }
     }
 

@@ -337,6 +337,15 @@
                         android:textColor="@color/text_primary" />
 
                     <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnOpenLocalLlm"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="🧠 MediaPipe LLM Local (Gemma 2 / Qwen 2.5)"
+                        android:textColor="@color/app_bg"
+                        app:cornerRadius="10dp" />
+
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnOpenAiConnections"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="match_parent"
