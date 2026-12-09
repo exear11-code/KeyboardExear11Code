@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Keyboard exear11-code</string>
     <string name="app_tagline">Teclado inteligente con estética Windows 11</string>
-    <string name="stage_badge">Etapa 7 · Privacidad, Seguridad y Respaldos</string>
+    <string name="stage_badge">Etapa 7.5 · Fluidez, Gestual y Diccionario</string>
 
     <string name="subtype_es_la">Español (Latinoamérica / Argentina)</string>
     <string name="subtype_en_us">English (US)</string>
@@ -32,13 +32,13 @@
 
     <string name="about_title">Información y versión</string>
     <string name="btn_about">Información, versión y hoja de ruta</string>
-    <string name="about_version_label">Versión: 1.6.0-etapa7</string>
+    <string name="about_version_label">Versión: 1.7.0-etapa75</string>
     <string name="about_package_label">Paquete: com.exear11code.keyboard</string>
     <string name="about_compat_label">Compatibilidad: Android 10 (API 29) en adelante</string>
     <string name="about_privacy_title">Privacidad y Respaldos en Etapa 7</string>
     <string name="about_privacy_body">EXEAR PRIVACY CENTER te da control total sobre aprendizaje, portapapeles, modo OFFLINE estricto y revocación de claves. EXEAR BACKUP protege tus copias con cifrado AES-256-GCM.</string>
     <string name="about_roadmap_title">Estado de desarrollo por etapas</string>
-    <string name="about_roadmap_body">✅ Etapa 1: Teclado funcional y configuración básica (LISTO)\n✅ Etapa 2: Personalización visual y temas Windows (LISTO)\n✅ Etapa 3: EXEAR AI MEMORY (LISTO)\n✅ Etapa 4: Conexiones con proveedores de IA (LISTO)\n✅ Etapa 5: EXEAR PERSONALITIES, dictado por voz y predicciones (LISTO)\n✅ Etapa 6: Herramientas inteligentes y Quick IA (LISTO)\n✅ Etapa 7: Privacidad, seguridad y respaldos (LISTO)\n⏳ Etapa 8: Pruebas y APK definitiva (Pendiente)</string>
+    <string name="about_roadmap_body">✅ Etapa 1: Teclado funcional y configuración básica (LISTO)\n✅ Etapa 2: Personalización visual y temas Windows (LISTO)\n✅ Etapa 3: EXEAR AI MEMORY (LISTO)\n✅ Etapa 4: Conexiones con proveedores de IA (LISTO)\n✅ Etapa 5: EXEAR PERSONALITIES, dictado por voz y predicciones (LISTO)\n✅ Etapa 6: Herramientas inteligentes y Quick IA (LISTO)\n✅ Etapa 7: Privacidad, seguridad y respaldos (LISTO)\n✅ Etapa 7.5: Menú editable, PUTEADA, RAE+ARG+Quechua, Gestual y Fluidez (LISTO)\n⏳ Etapa 8: Pruebas y APK definitiva (Pendiente)</string>
 
     <string name="ime_action_send">Enviar</string>
     <string name="ime_action_search">Buscar</string>

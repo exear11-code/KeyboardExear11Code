@@ -8,6 +8,9 @@ import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.exear11code.keyboard.R
@@ -35,6 +38,7 @@ class MainActivity : AppCompatActivity() {
         prefs = KeyboardPrefs(this)
         aiStore = AiConnectionsStore(this)
         personalitiesManager = PersonalitiesManager(this)
+        setupAccordions()
         setupButtons()
         setupWindowsThemeSpinner()
         loadSettings()
@@ -49,7 +53,32 @@ class MainActivity : AppCompatActivity() {
         syncPersonalityStatus()
         syncPrivacyStatus()
         binding.swMainAiMemory.isChecked = prefs.aiMemoryEnabled
+        binding.swMainAutoCorrect.isChecked = prefs.autoCorrectEnabled
         binding.swVoiceDictation.isChecked = prefs.voiceDictationEnabled
+        binding.swGestureTyping.isChecked = prefs.gestureTypingEnabled
+    }
+
+    private fun setupAccordions() {
+        val sections = listOf(
+            Triple(binding.headerSecPersonalities, binding.contentSecPersonalities, binding.arrowSecPersonalities),
+            Triple(binding.headerSecAi, binding.contentSecAi, binding.arrowSecAi),
+            Triple(binding.headerSecTheme, binding.contentSecTheme, binding.arrowSecTheme),
+            Triple(binding.headerSecPrivacy, binding.contentSecPrivacy, binding.arrowSecPrivacy),
+            Triple(binding.headerSecKeyboard, binding.contentSecKeyboard, binding.arrowSecKeyboard)
+        )
+        for ((header, content, arrow) in sections) {
+            header.setOnClickListener {
+                val willOpen = content.visibility != View.VISIBLE
+                for ((_, otherContent, otherArrow) in sections) {
+                    otherContent.visibility = View.GONE
+                    otherArrow.text = "▾"
+                }
+                if (willOpen) {
+                    content.visibility = View.VISIBLE
+                    arrow.text = "▴"
+                }
+            }
+        }
     }
 
     private fun setupButtons() {
@@ -60,6 +89,10 @@ class MainActivity : AppCompatActivity() {
         binding.btnSelectKeyboard.setOnClickListener {
             val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
+        }
+
+        binding.btnEditQuickBar.setOnClickListener {
+            showQuickBarEditorDialog()
         }
 
         binding.btnOpenPersonalities.setOnClickListener {
@@ -89,6 +122,38 @@ class MainActivity : AppCompatActivity() {
         binding.btnAbout.setOnClickListener {
             startActivity(Intent(this, AboutActivity::class.java))
         }
+    }
+
+    private fun showQuickBarEditorDialog() {
+        val options = listOf(
+            "personality" to "💬 Perfil / Personalidad",
+            "mic" to "🎙️ Dictado por voz",
+            "emoji" to "😀 Emojis",
+            "clipboard" to "📋 Portapapeles / Editar",
+            "calc" to "🧮 Calculadora",
+            "quick_ai" to "✨ Quick IA",
+            "hand" to "📐 Modo una mano",
+            "puteada" to "🤬 PUTEADA (Arg + Quechua)",
+            "theme" to "🎨 Cambiar Tema",
+            "lang" to "🌐 Cambiar Idioma",
+            "settings" to "⚙ Ajustes de la app"
+        )
+        val currentPinned = prefs.pinnedTools.toMutableSet()
+        val labels = options.map { it.second }.toTypedArray()
+        val checked = options.map { currentPinned.contains(it.first) }.toBooleanArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("Botones visibles en la barra rápida")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                val id = options[which].first
+                if (isChecked) currentPinned.add(id) else currentPinned.remove(id)
+            }
+            .setPositiveButton("Guardar") { _, _ ->
+                prefs.pinnedTools = options.map { it.first }.filter { currentPinned.contains(it) }
+                Toast.makeText(this, "Barra rápida actualizada.", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun setupWindowsThemeSpinner() {
@@ -153,7 +218,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadSettings() {
         binding.swMainAiMemory.isChecked = prefs.aiMemoryEnabled
+        binding.swMainAutoCorrect.isChecked = prefs.autoCorrectEnabled
         binding.swVoiceDictation.isChecked = prefs.voiceDictationEnabled
+        binding.swGestureTyping.isChecked = prefs.gestureTypingEnabled
 
         if (prefs.language == KeyboardPrefs.LANG_EN) {
             binding.rbLangEn.isChecked = true
@@ -176,12 +243,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindSettingsListeners() {
+        binding.swMainAutoCorrect.setOnCheckedChangeListener { _, isChecked ->
+            prefs.autoCorrectEnabled = isChecked
+        }
+
         binding.swMainAiMemory.setOnCheckedChangeListener { _, isChecked ->
             prefs.aiMemoryEnabled = isChecked
         }
 
         binding.swVoiceDictation.setOnCheckedChangeListener { _, isChecked ->
             prefs.voiceDictationEnabled = isChecked
+        }
+
+        binding.swGestureTyping.setOnCheckedChangeListener { _, isChecked ->
+            prefs.gestureTypingEnabled = isChecked
         }
 
         binding.rgLanguage.setOnCheckedChangeListener { _, checkedId ->

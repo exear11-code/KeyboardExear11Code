@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Rect
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
 import android.os.Build
@@ -39,6 +40,7 @@ import androidx.core.content.ContextCompat
 import com.exear11code.keyboard.R
 import com.exear11code.keyboard.ai.AiConnectionsStore
 import com.exear11code.keyboard.ai.AiProviderClient
+import com.exear11code.keyboard.dictionary.ExearDictionary
 import com.exear11code.keyboard.memory.ExearMemoryEngine
 import com.exear11code.keyboard.memory.SuggestionItem
 import com.exear11code.keyboard.model.KeySpec
@@ -54,6 +56,7 @@ import com.exear11code.keyboard.theme.WindowsThemePresets
 import com.exear11code.keyboard.tools.ClipboardHistoryStore
 import com.exear11code.keyboard.tools.EmojiCatalog
 import com.exear11code.keyboard.tools.MiniCalculator
+import com.exear11code.keyboard.tools.PuteadaGenerator
 import com.exear11code.keyboard.ui.MainActivity
 import com.exear11code.keyboard.ui.VoicePermissionActivity
 import java.io.File
@@ -62,7 +65,23 @@ import java.util.concurrent.Executors
 class ExearInputMethodService : InputMethodService() {
 
     private enum class ShiftState { OFF, ON, CAPS_LOCK }
-    private enum class ActiveToolPanel { NONE, EMOJI, CLIPBOARD_EDIT, CALCULATOR, QUICK_AI }
+    private enum class ActiveToolPanel { NONE, MENU, EMOJI, CLIPBOARD_EDIT, CALCULATOR, QUICK_AI }
+
+    private data class QuickToolDef(val id: String, val icon: String, val label: String)
+
+    private val allQuickTools = listOf(
+        QuickToolDef("personality", "💬", "Perfil"),
+        QuickToolDef("mic", "🎙️", "Voz"),
+        QuickToolDef("emoji", "😀", "Emojis"),
+        QuickToolDef("clipboard", "📋", "Editar"),
+        QuickToolDef("calc", "🧮", "Calc"),
+        QuickToolDef("quick_ai", "✨", "Quick IA"),
+        QuickToolDef("hand", "📐", "Mano"),
+        QuickToolDef("puteada", "🤬", "PUTEADA"),
+        QuickToolDef("theme", "🎨", "Tema"),
+        QuickToolDef("lang", "🌐", "Idioma"),
+        QuickToolDef("settings", "⚙", "Ajustes")
+    )
 
     private lateinit var prefs: KeyboardPrefs
     private lateinit var memoryEngine: ExearMemoryEngine
@@ -70,12 +89,17 @@ class ExearInputMethodService : InputMethodService() {
     private lateinit var aiStore: AiConnectionsStore
     private lateinit var clipboardStore: ClipboardHistoryStore
     private lateinit var clipboardManager: ClipboardManager
+    private var cachedVibrator: Vibrator? = null
+    private var cachedAudioManager: AudioManager? = null
 
     private lateinit var rootView: View
     private lateinit var keyboardFrame: FrameLayout
     private lateinit var keyboardRoot: LinearLayout
     private lateinit var ivKeyboardBg: ImageView
     private lateinit var keyboardToolbar: LinearLayout
+    private lateinit var pinnedToolsContainer: LinearLayout
+    private lateinit var keyboardAreaFrame: GestureKeyboardContainer
+    private lateinit var swipeTrailOverlay: SwipeTrailOverlayView
     private lateinit var rowsContainer: LinearLayout
     private lateinit var toolPanelContainer: LinearLayout
     private lateinit var smartSuggestionBanner: LinearLayout
@@ -83,25 +107,16 @@ class ExearInputMethodService : InputMethodService() {
     private lateinit var btnSmartAccept: TextView
     private lateinit var btnSmartReject: TextView
 
-    private lateinit var btnTopPersonality: TextView
-    private lateinit var btnTopMic: TextView
-    private lateinit var btnTopTheme: TextView
-    private lateinit var btnTopLang: TextView
-    private lateinit var btnTopSettings: TextView
+    private lateinit var btnTopMenu: TextView
     private lateinit var btnTopHide: TextView
     private lateinit var tvBrand: TextView
-
-    private lateinit var btnToolEmoji: TextView
-    private lateinit var btnToolClipboard: TextView
-    private lateinit var btnToolCalc: TextView
-    private lateinit var btnToolQuickAi: TextView
-    private lateinit var btnToolHandMode: TextView
 
     private lateinit var suggestionViews: List<TextView>
 
     private var activeTheme: ThemeConfig = ThemeConfig()
     private var currentMode: KeyboardMode = KeyboardMode.LETTERS_ES
     private var activePanel: ActiveToolPanel = ActiveToolPanel.NONE
+    private var isEditingPinnedBar: Boolean = false
     private var shiftState: ShiftState = ShiftState.OFF
     private var lastShiftTapTime: Long = 0L
     private var lastSpaceTapTime: Long = 0L
@@ -119,6 +134,12 @@ class ExearInputMethodService : InputMethodService() {
 
     private val keyViews = mutableListOf<Pair<KeySpec, TextView>>()
     private var accentPopup: PopupWindow? = null
+
+    // Estado para escritura gestual (Swipe)
+    private val swipedChars = mutableListOf<Char>()
+    private val lastSwipeAlternatives = mutableListOf<String>()
+    private var lastSwipeInsertedWord: String = ""
+    private val hitRect = Rect()
 
     private var isRepeatingBackspace = false
     private val backspaceRunnable = object : Runnable {
@@ -152,6 +173,13 @@ class ExearInputMethodService : InputMethodService() {
         clipboardStore = ClipboardHistoryStore(this)
         clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboardManager.addPrimaryClipChangedListener(clipListener)
+        cachedAudioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        cachedVibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
         activeTheme = prefs.themeConfig
     }
 
@@ -162,6 +190,9 @@ class ExearInputMethodService : InputMethodService() {
         keyboardRoot = rootView.findViewById(R.id.keyboardRoot)
         ivKeyboardBg = rootView.findViewById(R.id.ivKeyboardBg)
         keyboardToolbar = rootView.findViewById(R.id.keyboardToolbar)
+        pinnedToolsContainer = rootView.findViewById(R.id.pinnedToolsContainer)
+        keyboardAreaFrame = rootView.findViewById(R.id.keyboardAreaFrame)
+        swipeTrailOverlay = rootView.findViewById(R.id.swipeTrailOverlay)
         rowsContainer = rootView.findViewById(R.id.rowsContainer)
         toolPanelContainer = rootView.findViewById(R.id.toolPanelContainer)
         smartSuggestionBanner = rootView.findViewById(R.id.smartSuggestionBanner)
@@ -169,19 +200,9 @@ class ExearInputMethodService : InputMethodService() {
         btnSmartAccept = rootView.findViewById(R.id.btnSmartAccept)
         btnSmartReject = rootView.findViewById(R.id.btnSmartReject)
 
-        btnTopPersonality = rootView.findViewById(R.id.btnTopPersonality)
-        btnTopMic = rootView.findViewById(R.id.btnTopMic)
-        btnTopTheme = rootView.findViewById(R.id.btnTopTheme)
-        btnTopLang = rootView.findViewById(R.id.btnTopLang)
-        btnTopSettings = rootView.findViewById(R.id.btnTopSettings)
+        btnTopMenu = rootView.findViewById(R.id.btnTopMenu)
         btnTopHide = rootView.findViewById(R.id.btnTopHide)
         tvBrand = rootView.findViewById(R.id.tvBrand)
-
-        btnToolEmoji = rootView.findViewById(R.id.btnToolEmoji)
-        btnToolClipboard = rootView.findViewById(R.id.btnToolClipboard)
-        btnToolCalc = rootView.findViewById(R.id.btnToolCalc)
-        btnToolQuickAi = rootView.findViewById(R.id.btnToolQuickAi)
-        btnToolHandMode = rootView.findViewById(R.id.btnToolHandMode)
 
         suggestionViews = listOf(
             rootView.findViewById(R.id.tvSug1),
@@ -189,27 +210,12 @@ class ExearInputMethodService : InputMethodService() {
             rootView.findViewById(R.id.tvSug3)
         )
 
-        btnTopPersonality.setOnClickListener {
+        btnTopMenu.setOnClickListener {
             provideFeedback()
-            val next = personalitiesManager.cycleNextPersonality()
-            Toast.makeText(this, "${next.icon} Perfil: ${next.name}", Toast.LENGTH_SHORT).show()
-            syncModeWithPrefs()
-            refreshSuggestions()
-        }
-        btnTopMic.setOnClickListener { provideFeedback(); toggleVoiceDictation() }
-        btnTopTheme.setOnClickListener { provideFeedback(); cycleWindowsTheme() }
-        btnTopLang.setOnClickListener { provideFeedback(); toggleLanguage() }
-        btnTopSettings.setOnClickListener {
-            provideFeedback()
-            startActivity(Intent(this, MainActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+            isEditingPinnedBar = false
+            toggleToolPanel(ActiveToolPanel.MENU)
         }
         btnTopHide.setOnClickListener { provideFeedback(); requestHideSelf(0) }
-
-        btnToolEmoji.setOnClickListener { provideFeedback(); toggleToolPanel(ActiveToolPanel.EMOJI) }
-        btnToolClipboard.setOnClickListener { provideFeedback(); toggleToolPanel(ActiveToolPanel.CLIPBOARD_EDIT) }
-        btnToolCalc.setOnClickListener { provideFeedback(); toggleToolPanel(ActiveToolPanel.CALCULATOR) }
-        btnToolQuickAi.setOnClickListener { provideFeedback(); toggleToolPanel(ActiveToolPanel.QUICK_AI) }
-        btnToolHandMode.setOnClickListener { provideFeedback(); cycleHandMode() }
 
         btnSmartAccept.setOnClickListener {
             provideFeedback()
@@ -237,9 +243,11 @@ class ExearInputMethodService : InputMethodService() {
             smartSuggestionBanner.visibility = View.GONE
         }
 
+        setupGestureTyping()
         syncModeWithPrefs()
         applyHandModeLayout()
         applyThemeToChrome()
+        renderPinnedTools()
         renderKeyboard()
         refreshSuggestions()
         return rootView
@@ -249,12 +257,16 @@ class ExearInputMethodService : InputMethodService() {
         super.onStartInputView(info, restarting)
         activeTheme = prefs.themeConfig
         activePanel = ActiveToolPanel.NONE
+        isEditingPinnedBar = false
         isSensitiveField = isPasswordInput(info)
         sessionRejectedSuggestions.clear()
+        lastSwipeAlternatives.clear()
+        lastSwipeInsertedWord = ""
         syncModeWithPrefs()
         applyHandModeLayout()
         updateAutoCaps(info)
         applyThemeToChrome()
+        renderPinnedTools()
         renderToolPanel()
         renderKeyboard()
         refreshSuggestions()
@@ -265,6 +277,7 @@ class ExearInputMethodService : InputMethodService() {
         stopBackspaceRepeat()
         stopVoiceDictation()
         dismissAccentPopup()
+        swipeTrailOverlay.clearTrail()
     }
 
     override fun onDestroy() {
@@ -273,6 +286,170 @@ class ExearInputMethodService : InputMethodService() {
         aiExecutor.shutdown()
         speechRecognizer?.destroy()
         speechRecognizer = null
+    }
+
+    private fun setupGestureTyping() {
+        keyboardAreaFrame.onSwipeStart = { x, y ->
+            val canSwipe = prefs.gestureTypingEnabled &&
+                (currentMode == KeyboardMode.LETTERS_ES || currentMode == KeyboardMode.LETTERS_EN) &&
+                activePanel == ActiveToolPanel.NONE
+            if (canSwipe) {
+                val ch = findCharAt(x, y)
+                if (ch != null) {
+                    swipedChars.clear()
+                    swipedChars.add(ch)
+                    swipeTrailOverlay.startTrail(x, y)
+                    for ((_, v) in keyViews) v.isPressed = false
+                    true
+                } else false
+            } else false
+        }
+
+        keyboardAreaFrame.onSwipeMove = { x, y ->
+            swipeTrailOverlay.addPoint(x, y)
+            val ch = findCharAt(x, y)
+            if (ch != null && swipedChars.lastOrNull() != ch) {
+                swipedChars.add(ch)
+            }
+        }
+
+        keyboardAreaFrame.onSwipeEnd = {
+            swipeTrailOverlay.clearTrail()
+            if (swipedChars.size >= 2) {
+                commitSwipedWord(swipedChars.toList())
+            }
+            swipedChars.clear()
+        }
+    }
+
+    private fun findCharAt(x: Float, y: Float): Char? {
+        val ix = x.toInt()
+        val iy = y.toInt()
+        for ((spec, view) in keyViews) {
+            if (spec.type != KeyType.CHAR || spec.label.length != 1) continue
+            val rowParent = view.parent as? View ?: continue
+            val left = rowParent.left + view.left
+            val top = rowsContainer.top + rowParent.top + view.top
+            hitRect.set(left, top, left + view.width, top + view.height)
+            if (hitRect.contains(ix, iy)) {
+                return spec.label[0].lowercaseChar()
+            }
+        }
+        return null
+    }
+
+    private fun commitSwipedWord(path: List<Char>) {
+        val ic = currentInputConnection ?: return
+        val profile = personalitiesManager.getActivePersonality()
+        val memoryWords = if (prefs.aiMemoryEnabled && !isSensitiveField) {
+            memoryEngine.db.getTopFrequentWords(profile.id, 40)
+        } else emptyList()
+        val candidates = ExearDictionary.matchSwipePath(path, memoryWords, limit = 3)
+        if (candidates.isEmpty()) return
+
+        val rawBest = candidates.first()
+        val best = if (shiftState != ShiftState.OFF) {
+            if (shiftState == ShiftState.CAPS_LOCK) rawBest.uppercase()
+            else rawBest.replaceFirstChar { it.uppercase() }
+        } else rawBest
+
+        val before = ic.getTextBeforeCursor(4, 0)?.toString().orEmpty()
+        val prefixSpace = if (before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
+        ic.commitText("$prefixSpace$best ", 1)
+        provideFeedback()
+
+        lastSwipeInsertedWord = best
+        lastSwipeAlternatives.clear()
+        lastSwipeAlternatives.addAll(candidates.drop(1))
+
+        val updatedBefore = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
+        memoryEngine.learnFromCommittedText(updatedBefore, isSensitiveField, prefs.aiMemoryEnabled, profile.id, profile.learningEnabled)
+        if (shiftState == ShiftState.ON) {
+            shiftState = ShiftState.OFF
+            refreshKeyLabels()
+        } else {
+            updateAutoCaps(currentInputEditorInfo)
+            refreshKeyLabels()
+        }
+        refreshSuggestions()
+    }
+
+    private fun renderPinnedTools() {
+        if (!::pinnedToolsContainer.isInitialized) return
+        pinnedToolsContainer.removeAllViews()
+        val pinned = prefs.pinnedTools
+        for (id in pinned) {
+            val def = allQuickTools.firstOrNull { it.id == id } ?: continue
+            if (id == "mic" && !prefs.voiceDictationEnabled) continue
+            val btn = TextView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    dpToPx(24f)
+                ).apply { setMargins(dpToPx(2f), 0, dpToPx(2f), 0) }
+                gravity = Gravity.CENTER
+                setPadding(dpToPx(6f), 0, dpToPx(6f), 0)
+                text = when (id) {
+                    "personality" -> personalitiesManager.getActivePersonality().icon
+                    "lang" -> if (prefs.language == KeyboardPrefs.LANG_EN) "EN" else "ES"
+                    "theme" -> WindowsStyle.fromId(activeTheme.styleId).shortTag
+                    "mic" -> if (isListeningVoice) "🔴" else "🎙️"
+                    else -> def.icon
+                }
+                textSize = if (id in listOf("lang", "theme")) 10spOrPx() else 12.5f
+                setTextColor(activeTheme.keyTextColor)
+                background = ThemeDrawableFactory.buildKeyDrawable(
+                    this@ExearInputMethodService,
+                    activeTheme,
+                    activeTheme.specialKeyColor,
+                    ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.25f)
+                )
+                setOnClickListener {
+                    provideFeedback()
+                    executeQuickTool(id)
+                }
+            }
+            pinnedToolsContainer.addView(btn)
+        }
+    }
+
+    private fun Float.spToF(): Float = this
+    private fun Int.spOrPx(): Float = 10f
+
+    private fun executeQuickTool(id: String) {
+        when (id) {
+            "personality" -> {
+                val next = personalitiesManager.cycleNextPersonality()
+                Toast.makeText(this, "${next.icon} Perfil: ${next.name}", Toast.LENGTH_SHORT).show()
+                syncModeWithPrefs()
+                renderPinnedTools()
+                refreshSuggestions()
+            }
+            "mic" -> toggleVoiceDictation()
+            "emoji" -> toggleToolPanel(ActiveToolPanel.EMOJI)
+            "clipboard" -> toggleToolPanel(ActiveToolPanel.CLIPBOARD_EDIT)
+            "calc" -> toggleToolPanel(ActiveToolPanel.CALCULATOR)
+            "quick_ai" -> toggleToolPanel(ActiveToolPanel.QUICK_AI)
+            "hand" -> cycleHandMode()
+            "puteada" -> insertPuteada()
+            "theme" -> cycleWindowsTheme()
+            "lang" -> toggleLanguage()
+            "settings" -> {
+                startActivity(Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+            }
+        }
+    }
+
+    private fun insertPuteada() {
+        val ic = currentInputConnection ?: return
+        val frase = PuteadaGenerator.generar()
+        val before = ic.getTextBeforeCursor(4, 0)?.toString().orEmpty()
+        val space = if (before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
+        ic.commitText("$space$frase ", 1)
+        activePanel = ActiveToolPanel.NONE
+        renderToolPanel()
+        refreshSuggestions()
     }
 
     private fun toggleToolPanel(panel: ActiveToolPanel) {
@@ -288,6 +465,7 @@ class ExearInputMethodService : InputMethodService() {
         }
         applyHandModeLayout()
         syncModeWithPrefs()
+        if (activePanel == ActiveToolPanel.MENU) renderToolPanel()
     }
 
     private fun applyHandModeLayout() {
@@ -318,15 +496,14 @@ class ExearInputMethodService : InputMethodService() {
         if (!::toolPanelContainer.isInitialized) return
         if (activePanel == ActiveToolPanel.NONE) {
             toolPanelContainer.visibility = View.GONE
-            rowsContainer.visibility = View.VISIBLE
+            keyboardAreaFrame.visibility = View.VISIBLE
             return
         }
 
-        rowsContainer.visibility = View.GONE
+        keyboardAreaFrame.visibility = View.GONE
         toolPanelContainer.visibility = View.VISIBLE
         toolPanelContainer.removeAllViews()
 
-        // Header del panel con botón volver al teclado
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -335,6 +512,7 @@ class ExearInputMethodService : InputMethodService() {
         val title = TextView(this).apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             text = when (activePanel) {
+                ActiveToolPanel.MENU -> if (isEditingPinnedBar) "✎ Tocá para fijar/quitar de la barra" else "☰ Menú rápido EXEAR"
                 ActiveToolPanel.EMOJI -> "😀 Biblioteca de Emojis"
                 ActiveToolPanel.CLIPBOARD_EDIT -> "📋 Portapapeles y Edición"
                 ActiveToolPanel.CALCULATOR -> "🧮 Calculadora Integrada"
@@ -345,6 +523,35 @@ class ExearInputMethodService : InputMethodService() {
             textSize = 13f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
+
+        if (activePanel == ActiveToolPanel.MENU) {
+            val btnEditPin = TextView(this).apply {
+                text = if (isEditingPinnedBar) "✓ Listo" else "✎ Editar barra"
+                setTextColor(activeTheme.keyTextColor)
+                setPadding(dpToPx(9f), dpToPx(5f), dpToPx(9f), dpToPx(5f))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dpToPx(6f) }
+                background = ThemeDrawableFactory.buildKeyDrawable(
+                    this@ExearInputMethodService,
+                    activeTheme,
+                    activeTheme.specialKeyColor,
+                    ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.2f)
+                )
+                textSize = 11.5f
+                setOnClickListener {
+                    provideFeedback()
+                    isEditingPinnedBar = !isEditingPinnedBar
+                    renderToolPanel()
+                }
+            }
+            header.addView(title)
+            header.addView(btnEditPin)
+        } else {
+            header.addView(title)
+        }
+
         val btnBack = TextView(this).apply {
             text = "← Teclado"
             setTextColor(Color.WHITE)
@@ -358,20 +565,66 @@ class ExearInputMethodService : InputMethodService() {
             textSize = 12f
             setOnClickListener {
                 provideFeedback()
+                isEditingPinnedBar = false
                 activePanel = ActiveToolPanel.NONE
                 renderToolPanel()
             }
         }
-        header.addView(title)
         header.addView(btnBack)
         toolPanelContainer.addView(header)
 
         when (activePanel) {
+            ActiveToolPanel.MENU -> buildDropdownMenuPanel()
             ActiveToolPanel.EMOJI -> buildEmojiPanel()
             ActiveToolPanel.CLIPBOARD_EDIT -> buildClipboardEditPanel()
             ActiveToolPanel.CALCULATOR -> buildCalculatorPanel()
             ActiveToolPanel.QUICK_AI -> buildQuickAiPanel()
             ActiveToolPanel.NONE -> Unit
+        }
+    }
+
+    private fun buildDropdownMenuPanel() {
+        val pinned = prefs.pinnedTools.toSet()
+        for (chunk in allQuickTools.chunked(3)) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (tool in chunk) {
+                val isPinned = pinned.contains(tool.id)
+                val bgColor = if (isEditingPinnedBar && isPinned) {
+                    activeTheme.actionKeyColor
+                } else {
+                    activeTheme.keyColor
+                }
+                val textColor = if (isEditingPinnedBar && isPinned) Color.WHITE else activeTheme.keyTextColor
+                val pinMark = if (isEditingPinnedBar) (if (isPinned) " ★" else " ☆") else ""
+
+                val btn = TextView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, dpToPx(40f), 1f).apply {
+                        setMargins(dpToPx(3f), dpToPx(3f), dpToPx(3f), dpToPx(3f))
+                    }
+                    gravity = Gravity.CENTER
+                    text = "${tool.icon} ${tool.label}$pinMark"
+                    textSize = 12f
+                    setTextColor(textColor)
+                    background = ThemeDrawableFactory.buildKeyDrawable(
+                        this@ExearInputMethodService,
+                        activeTheme,
+                        bgColor,
+                        activeTheme.keyPressedColor
+                    )
+                    setOnClickListener {
+                        provideFeedback()
+                        if (isEditingPinnedBar) {
+                            prefs.togglePinnedTool(tool.id)
+                            renderPinnedTools()
+                            renderToolPanel()
+                        } else {
+                            executeQuickTool(tool.id)
+                        }
+                    }
+                }
+                row.addView(btn)
+            }
+            toolPanelContainer.addView(row)
         }
     }
 
@@ -402,13 +655,13 @@ class ExearInputMethodService : InputMethodService() {
                         ViewGroup.LayoutParams.WRAP_CONTENT
                     )
                 }
-                for (emoji in chunk) {
+                for (em in chunk) {
                     val btn = TextView(this).apply {
-                        layoutParams = LinearLayout.LayoutParams(0, dpToPx(38f), 1f).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, dpToPx(36f), 1f).apply {
                             setMargins(dpToPx(2f), dpToPx(2f), dpToPx(2f), dpToPx(2f))
                         }
                         gravity = Gravity.CENTER
-                        text = emoji
+                        text = em
                         textSize = 20f
                         background = ThemeDrawableFactory.buildKeyDrawable(
                             this@ExearInputMethodService,
@@ -418,11 +671,16 @@ class ExearInputMethodService : InputMethodService() {
                         )
                         setOnClickListener {
                             provideFeedback()
-                            currentInputConnection?.commitText(emoji, 1)
-                            EmojiCatalog.recordUsed(this@ExearInputMethodService, emoji)
+                            currentInputConnection?.commitText(em, 1)
+                            EmojiCatalog.recordUsed(this@ExearInputMethodService, em)
                         }
                     }
                     row.addView(btn)
+                }
+                repeat(8 - chunk.size) {
+                    row.addView(View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, dpToPx(36f), 1f)
+                    })
                 }
                 inner.addView(row)
             }
@@ -432,62 +690,59 @@ class ExearInputMethodService : InputMethodService() {
     }
 
     private fun buildClipboardEditPanel() {
-        // Fila de edición de texto y cursor
-        val editRow = LinearLayout(this).apply {
+        val navRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
+            setPadding(0, 0, 0, dpToPx(6f))
         }
-        val actions = listOf(
-            "◀" to { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT) },
-            "▶" to { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_RIGHT) },
-            "Todo" to { currentInputConnection?.performContextMenuAction(android.R.id.selectAll); Unit },
+        val editActions = listOf(
+            "◀" to { sendDpadKey(KeyEvent.KEYCODE_DPAD_LEFT) },
+            "▶" to { sendDpadKey(KeyEvent.KEYCODE_DPAD_RIGHT) },
+            "▲" to { sendDpadKey(KeyEvent.KEYCODE_DPAD_UP) },
+            "▼" to { sendDpadKey(KeyEvent.KEYCODE_DPAD_DOWN) },
+            "Selec." to { currentInputConnection?.performContextMenuAction(android.R.id.selectAll); Unit },
             "Copiar" to { currentInputConnection?.performContextMenuAction(android.R.id.copy); Unit },
-            "Cortar" to { currentInputConnection?.performContextMenuAction(android.R.id.cut); Unit },
             "Pegar" to { currentInputConnection?.performContextMenuAction(android.R.id.paste); Unit }
         )
-        for ((label, action) in actions) {
+        for ((label, action) in editActions) {
             val btn = TextView(this).apply {
-                layoutParams = LinearLayout.LayoutParams(0, dpToPx(36f), 1f).apply {
-                    setMargins(dpToPx(2f), 0, dpToPx(2f), dpToPx(6f))
+                layoutParams = LinearLayout.LayoutParams(0, dpToPx(34f), 1f).apply {
+                    setMargins(dpToPx(1.5f), 0, dpToPx(1.5f), 0)
                 }
                 gravity = Gravity.CENTER
                 text = label
-                textSize = 11.5f
+                textSize = 11f
                 setTextColor(activeTheme.keyTextColor)
                 background = ThemeDrawableFactory.buildKeyDrawable(
                     this@ExearInputMethodService,
                     activeTheme,
                     activeTheme.specialKeyColor,
-                    ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.2f)
+                    activeTheme.keyPressedColor
                 )
                 setOnClickListener { provideFeedback(); action() }
             }
-            editRow.addView(btn)
+            navRow.addView(btn)
         }
-        toolPanelContainer.addView(editRow)
+        toolPanelContainer.addView(navRow)
 
         val scroll = ScrollView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(160f))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(155f))
         }
         val listLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val clips = clipboardStore.getClips()
         if (clips.isEmpty()) {
             listLayout.addView(TextView(this).apply {
-                text = "Todavía no hay elementos copiados en el historial."
+                text = "El historial del portapapeles está vacío. Copiá cualquier texto para verlo aquí."
                 setTextColor(activeTheme.subTextColor)
-                textSize = 12.5f
+                textSize = 12f
                 setPadding(dpToPx(6f), dpToPx(12f), dpToPx(6f), dpToPx(12f))
             })
         } else {
             for (clip in clips) {
-                val itemView = TextView(this).apply {
+                val item = TextView(this).apply {
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dpToPx(4f) }
+                    ).apply { setMargins(0, dpToPx(2f), 0, dpToPx(2f)) }
                     text = clip
                     maxLines = 2
                     setTextColor(activeTheme.keyTextColor)
@@ -504,71 +759,73 @@ class ExearInputMethodService : InputMethodService() {
                         currentInputConnection?.commitText(clip, 1)
                     }
                 }
-                listLayout.addView(itemView)
+                listLayout.addView(item)
             }
+            val btnClear = TextView(this).apply {
+                text = "🗑️ Vaciar historial"
+                gravity = Gravity.CENTER
+                setTextColor(activeTheme.subTextColor)
+                textSize = 12f
+                setPadding(0, dpToPx(8f), 0, dpToPx(4f))
+                setOnClickListener {
+                    provideFeedback()
+                    clipboardStore.clear()
+                    renderToolPanel()
+                }
+            }
+            listLayout.addView(btnClear)
         }
         scroll.addView(listLayout)
         toolPanelContainer.addView(scroll)
+    }
+
+    private fun sendDpadKey(keyCode: Int) {
+        currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
     }
 
     private fun buildCalculatorPanel() {
         val display = TextView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dpToPx(42f)
-            ).apply { bottomMargin = dpToPx(6f) }
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            setPadding(dpToPx(10f), 0, dpToPx(10f), 0)
+                dpToPx(44f)
+            ).apply { setMargins(dpToPx(2f), 0, dpToPx(2f), dpToPx(6f)) }
+            gravity = Gravity.CENTER_VERTICAL or Gravity.END
+            setPadding(dpToPx(12f), 0, dpToPx(12f), 0)
+            text = calcExpression.ifEmpty { "0" }
+            textSize = 20f
             setTextColor(activeTheme.keyTextColor)
-            textSize = 17f
             background = ThemeDrawableFactory.buildKeyDrawable(
                 this@ExearInputMethodService,
                 activeTheme,
-                activeTheme.specialKeyColor,
-                activeTheme.specialKeyColor
+                activeTheme.keyColor,
+                activeTheme.keyColor
             )
         }
-
-        fun updateDisplay() {
-            val res = MiniCalculator.evaluate(calcExpression)
-            display.text = when {
-                calcExpression.isEmpty() -> "0"
-                res != null -> "$calcExpression = $res"
-                else -> calcExpression
-            }
-        }
-        updateDisplay()
         toolPanelContainer.addView(display)
 
         val rows = listOf(
-            listOf("7", "8", "9", "÷"),
-            listOf("4", "5", "6", "×"),
-            listOf("1", "2", "3", "-"),
-            listOf("0", ".", "C", "+"),
-            listOf("(", ")", "⌫", "Insertar")
+            listOf("7", "8", "9", "/", "C"),
+            listOf("4", "5", "6", "*", "⌫"),
+            listOf("1", "2", "3", "-", "="),
+            listOf("0", ".", "%", "+", "Insertar")
         )
-        for (r in rows) {
-            val rowLayout = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            }
-            for (token in r) {
-                val isInsert = token == "Insertar"
+        for (row in rows) {
+            val rowLayout = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (token in row) {
+                val isAction = token == "=" || token == "Insertar"
                 val btn = TextView(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(0, dpToPx(36f), if (isInsert) 1.5f else 1f).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, dpToPx(38f), 1f).apply {
                         setMargins(dpToPx(2f), dpToPx(2f), dpToPx(2f), dpToPx(2f))
                     }
                     gravity = Gravity.CENTER
                     text = token
-                    textSize = if (isInsert) 12.5f else 16f
-                    setTextColor(if (isInsert) Color.WHITE else activeTheme.keyTextColor)
+                    textSize = if (token == "Insertar") 12f else 16f
+                    setTextColor(if (isAction) Color.WHITE else activeTheme.keyTextColor)
                     background = ThemeDrawableFactory.buildKeyDrawable(
                         this@ExearInputMethodService,
                         activeTheme,
-                        if (isInsert) activeTheme.actionKeyColor else activeTheme.keyColor,
+                        if (isAction) activeTheme.actionKeyColor else activeTheme.specialKeyColor,
                         activeTheme.keyPressedColor
                     )
                     setOnClickListener {
@@ -576,15 +833,19 @@ class ExearInputMethodService : InputMethodService() {
                         when (token) {
                             "C" -> calcExpression = ""
                             "⌫" -> if (calcExpression.isNotEmpty()) calcExpression = calcExpression.dropLast(1)
+                            "=" -> {
+                                val res = MiniCalculator.evaluate(calcExpression)
+                                if (res != null) calcExpression = res
+                            }
                             "Insertar" -> {
-                                val out = MiniCalculator.evaluate(calcExpression) ?: calcExpression
-                                if (out.isNotEmpty()) {
-                                    currentInputConnection?.commitText(out, 1)
+                                val toInsert = MiniCalculator.evaluate(calcExpression) ?: calcExpression
+                                if (toInsert.isNotEmpty()) {
+                                    currentInputConnection?.commitText(toInsert, 1)
                                 }
                             }
                             else -> calcExpression += token
                         }
-                        updateDisplay()
+                        display.text = calcExpression.ifEmpty { "0" }
                     }
                 }
                 rowLayout.addView(btn)
@@ -769,7 +1030,7 @@ class ExearInputMethodService : InputMethodService() {
             sr.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
                     isListeningVoice = true
-                    btnTopMic.text = "🔴"
+                    renderPinnedTools()
                     tvBrand.text = "🎙️ Escuchando…"
                 }
                 override fun onBeginningOfSpeech() = Unit
@@ -777,18 +1038,18 @@ class ExearInputMethodService : InputMethodService() {
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
                 override fun onEndOfSpeech() {
                     isListeningVoice = false
-                    btnTopMic.text = "🎙️"
+                    renderPinnedTools()
                     syncModeWithPrefs()
                 }
                 override fun onError(error: Int) {
                     isListeningVoice = false
-                    btnTopMic.text = "🎙️"
+                    renderPinnedTools()
                     syncModeWithPrefs()
                     Toast.makeText(this@ExearInputMethodService, "No se pudo reconocer audio (código $error)", Toast.LENGTH_SHORT).show()
                 }
                 override fun onResults(results: Bundle?) {
                     isListeningVoice = false
-                    btnTopMic.text = "🎙️"
+                    renderPinnedTools()
                     syncModeWithPrefs()
                     val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
                     if (spoken.isNotEmpty()) {
@@ -813,7 +1074,7 @@ class ExearInputMethodService : InputMethodService() {
             sr.startListening(intent)
         } catch (_: Exception) {
             isListeningVoice = false
-            btnTopMic.text = "🎙️"
+            renderPinnedTools()
             Toast.makeText(this, "Error al iniciar micrófono", Toast.LENGTH_SHORT).show()
         }
     }
@@ -821,7 +1082,7 @@ class ExearInputMethodService : InputMethodService() {
     private fun stopVoiceDictation() {
         if (isListeningVoice) speechRecognizer?.stopListening()
         isListeningVoice = false
-        if (::btnTopMic.isInitialized) btnTopMic.text = "🎙️"
+        if (::pinnedToolsContainer.isInitialized) renderPinnedTools()
     }
 
     private fun cycleWindowsTheme() {
@@ -833,6 +1094,7 @@ class ExearInputMethodService : InputMethodService() {
         prefs.themeConfig = activeTheme
         syncModeWithPrefs()
         applyThemeToChrome()
+        renderPinnedTools()
         renderToolPanel()
         renderKeyboard()
         refreshSuggestions()
@@ -851,6 +1113,7 @@ class ExearInputMethodService : InputMethodService() {
             keyboardFrame.background = ThemeDrawableFactory.buildKeyboardBackground(activeTheme)
         }
 
+        swipeTrailOverlay.setTrailColor(activeTheme.actionKeyColor)
         keyboardToolbar.setBackgroundColor(activeTheme.toolbarColor)
         smartSuggestionBanner.setBackgroundColor(activeTheme.toolbarColor)
         tvSmartPhrase.setTextColor(activeTheme.keyTextColor)
@@ -864,18 +1127,9 @@ class ExearInputMethodService : InputMethodService() {
         )
         btnSmartReject.setTextColor(activeTheme.keyTextColor)
 
-        val topButtons = listOf(btnTopPersonality, btnTopMic, btnTopTheme, btnTopLang, btnTopSettings, btnTopHide)
-        for (btn in topButtons) {
+        for (btn in listOf(btnTopMenu, btnTopHide)) {
             btn.background = ThemeDrawableFactory.buildKeyDrawable(
                 this, activeTheme, activeTheme.specialKeyColor, ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.25f)
-            )
-            btn.setTextColor(activeTheme.keyTextColor)
-        }
-
-        val toolButtons = listOf(btnToolEmoji, btnToolClipboard, btnToolCalc, btnToolQuickAi, btnToolHandMode)
-        for (btn in toolButtons) {
-            btn.background = ThemeDrawableFactory.buildKeyDrawable(
-                this, activeTheme, activeTheme.specialKeyColor, ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.2f)
             )
             btn.setTextColor(activeTheme.keyTextColor)
         }
@@ -894,6 +1148,39 @@ class ExearInputMethodService : InputMethodService() {
                 tv.setTextColor(activeTheme.subTextColor)
                 tv.background = null
                 tv.setOnClickListener(null)
+            }
+            return
+        }
+
+        // Si acaba de hacer Swipe y no empezó otra palabra, mostrar alternativas de swipe
+        if (lastSwipeAlternatives.isNotEmpty() && before.endsWith("$lastSwipeInsertedWord ")) {
+            for (i in suggestionViews.indices) {
+                val tv = suggestionViews[i]
+                if (i < lastSwipeAlternatives.size) {
+                    val alt = lastSwipeAlternatives[i]
+                    tv.visibility = View.VISIBLE
+                    tv.text = "↪ $alt"
+                    tv.setTextColor(activeTheme.keyTextColor)
+                    if (tv.background == null) {
+                        tv.background = ThemeDrawableFactory.buildKeyDrawable(
+                            this, activeTheme, activeTheme.specialKeyColor, ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.2f)
+                        )
+                    }
+                    tv.setOnClickListener {
+                        provideFeedback()
+                        val ic = currentInputConnection ?: return@setOnClickListener
+                        ic.deleteSurroundingText(lastSwipeInsertedWord.length + 1, 0)
+                        ic.commitText("$alt ", 1)
+                        lastSwipeInsertedWord = alt
+                        lastSwipeAlternatives.clear()
+                        refreshSuggestions()
+                    }
+                } else {
+                    tv.visibility = View.INVISIBLE
+                    tv.text = ""
+                    tv.background = null
+                    tv.setOnClickListener(null)
+                }
             }
             return
         }
@@ -918,29 +1205,6 @@ class ExearInputMethodService : InputMethodService() {
             smartSuggestionBanner.visibility = View.GONE
         }
 
-        if (!prefs.aiMemoryEnabled) {
-            suggestionViews.forEachIndexed { idx, tv ->
-                if (idx == 1) {
-                    tv.visibility = View.VISIBLE
-                    tv.text = "Activar EXEAR AI MEMORY"
-                    tv.setTextColor(activeTheme.keyTextColor)
-                    tv.background = ThemeDrawableFactory.buildKeyDrawable(
-                        this, activeTheme, activeTheme.specialKeyColor, ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.2f)
-                    )
-                    tv.setOnClickListener {
-                        provideFeedback()
-                        prefs.aiMemoryEnabled = true
-                        refreshSuggestions()
-                    }
-                } else {
-                    tv.visibility = View.INVISIBLE
-                    tv.text = ""
-                    tv.setOnClickListener(null)
-                }
-            }
-            return
-        }
-
         val items = memoryEngine.getSuggestions(before, isSensitiveField, prefs.aiMemoryEnabled, profile.id)
         for (i in suggestionViews.indices) {
             val tv = suggestionViews[i]
@@ -949,9 +1213,11 @@ class ExearInputMethodService : InputMethodService() {
                 tv.visibility = View.VISIBLE
                 tv.text = item.displayText
                 tv.setTextColor(activeTheme.keyTextColor)
-                tv.background = ThemeDrawableFactory.buildKeyDrawable(
-                    this, activeTheme, activeTheme.specialKeyColor, ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.2f)
-                )
+                if (tv.background == null) {
+                    tv.background = ThemeDrawableFactory.buildKeyDrawable(
+                        this, activeTheme, activeTheme.specialKeyColor, ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.2f)
+                    )
+                }
                 tv.setOnClickListener { provideFeedback(); applySuggestion(item) }
             } else {
                 tv.visibility = View.INVISIBLE
@@ -981,19 +1247,10 @@ class ExearInputMethodService : InputMethodService() {
     private fun syncModeWithPrefs() {
         val targetLangMode = if (prefs.language == KeyboardPrefs.LANG_EN) KeyboardMode.LETTERS_EN else KeyboardMode.LETTERS_ES
         if (currentMode == KeyboardMode.LETTERS_ES || currentMode == KeyboardMode.LETTERS_EN) currentMode = targetLangMode
+        keyboardAreaFrame.gestureEnabled = prefs.gestureTypingEnabled &&
+            (currentMode == KeyboardMode.LETTERS_ES || currentMode == KeyboardMode.LETTERS_EN)
         val style = WindowsStyle.fromId(activeTheme.styleId)
         val profile = personalitiesManager.getActivePersonality()
-        if (::btnTopPersonality.isInitialized) btnTopPersonality.text = profile.icon
-        if (::btnTopMic.isInitialized) btnTopMic.visibility = if (prefs.voiceDictationEnabled) View.VISIBLE else View.GONE
-        if (::btnTopTheme.isInitialized) btnTopTheme.text = style.shortTag
-        if (::btnTopLang.isInitialized) btnTopLang.text = if (prefs.language == KeyboardPrefs.LANG_EN) "EN-US" else "ES-LA"
-        if (::btnToolHandMode.isInitialized) {
-            btnToolHandMode.text = when (prefs.layoutHandMode) {
-                KeyboardPrefs.HAND_LEFT -> "📐 Izq"
-                KeyboardPrefs.HAND_RIGHT -> "📐 Der"
-                else -> "📐 Mano"
-            }
-        }
         if (::tvBrand.isInitialized) {
             tvBrand.text = if (isSensitiveField) "EXEAR11 · PRIVADO" else "${profile.name} · ${style.shortTag}"
         }
@@ -1003,6 +1260,7 @@ class ExearInputMethodService : InputMethodService() {
         prefs.language = if (prefs.language == KeyboardPrefs.LANG_ES) KeyboardPrefs.LANG_EN else KeyboardPrefs.LANG_ES
         currentMode = if (prefs.language == KeyboardPrefs.LANG_EN) KeyboardMode.LETTERS_EN else KeyboardMode.LETTERS_ES
         syncModeWithPrefs()
+        renderPinnedTools()
         renderKeyboard()
     }
 
@@ -1031,6 +1289,8 @@ class ExearInputMethodService : InputMethodService() {
         if (!::rowsContainer.isInitialized) return
         rowsContainer.removeAllViews()
         keyViews.clear()
+        keyboardAreaFrame.gestureEnabled = prefs.gestureTypingEnabled &&
+            (currentMode == KeyboardMode.LETTERS_ES || currentMode == KeyboardMode.LETTERS_EN)
 
         val rows = KeyboardLayoutProvider.getRows(currentMode)
         val keyHeightPx = dpToPx(prefs.keyHeightDp)
@@ -1060,7 +1320,7 @@ class ExearInputMethodService : InputMethodService() {
                             else -> (activeTheme.keyTextSizeSp - 2.5f).coerceAtLeast(12f)
                         }
                     )
-                    applyKeyAppearance(this, spec)
+                    applyKeyAppearance(this, spec, includeBackground = true)
                 }
 
                 when (spec.type) {
@@ -1104,16 +1364,20 @@ class ExearInputMethodService : InputMethodService() {
         }
     }
 
-    private fun applyKeyAppearance(view: TextView, spec: KeySpec) {
+    private fun applyKeyAppearance(view: TextView, spec: KeySpec, includeBackground: Boolean) {
         when (spec.type) {
             KeyType.CHAR -> {
-                view.background = ThemeDrawableFactory.buildKeyDrawable(this, activeTheme, activeTheme.keyColor, activeTheme.keyPressedColor)
-                view.setTextColor(activeTheme.keyTextColor)
+                if (includeBackground) {
+                    view.background = ThemeDrawableFactory.buildKeyDrawable(this, activeTheme, activeTheme.keyColor, activeTheme.keyPressedColor)
+                    view.setTextColor(activeTheme.keyTextColor)
+                }
                 view.text = if (shiftState != ShiftState.OFF) spec.label.uppercase() else spec.label
             }
             KeyType.SPACE -> {
-                view.background = ThemeDrawableFactory.buildKeyDrawable(this, activeTheme, activeTheme.keyColor, activeTheme.keyPressedColor)
-                view.setTextColor(activeTheme.subTextColor)
+                if (includeBackground) {
+                    view.background = ThemeDrawableFactory.buildKeyDrawable(this, activeTheme, activeTheme.keyColor, activeTheme.keyPressedColor)
+                    view.setTextColor(activeTheme.subTextColor)
+                }
                 view.text = spec.label
             }
             KeyType.SHIFT -> {
@@ -1128,20 +1392,28 @@ class ExearInputMethodService : InputMethodService() {
                 }
             }
             KeyType.ACTION -> {
-                view.background = ThemeDrawableFactory.buildKeyDrawable(this, activeTheme, activeTheme.actionKeyColor, ThemeDrawableFactory.lightenOrDarken(activeTheme.actionKeyColor, 0.8f))
-                view.setTextColor(Color.WHITE)
+                if (includeBackground) {
+                    view.background = ThemeDrawableFactory.buildKeyDrawable(this, activeTheme, activeTheme.actionKeyColor, ThemeDrawableFactory.lightenOrDarken(activeTheme.actionKeyColor, 0.8f))
+                    view.setTextColor(Color.WHITE)
+                }
                 view.text = resolveActionLabel()
             }
             else -> {
-                view.background = ThemeDrawableFactory.buildKeyDrawable(this, activeTheme, activeTheme.specialKeyColor, ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.25f))
-                view.setTextColor(activeTheme.keyTextColor)
+                if (includeBackground) {
+                    view.background = ThemeDrawableFactory.buildKeyDrawable(this, activeTheme, activeTheme.specialKeyColor, ThemeDrawableFactory.lightenOrDarken(activeTheme.specialKeyColor, 1.25f))
+                    view.setTextColor(activeTheme.keyTextColor)
+                }
                 view.text = spec.label
             }
         }
     }
 
     private fun refreshKeyLabels() {
-        for ((spec, view) in keyViews) applyKeyAppearance(view, spec)
+        for ((spec, view) in keyViews) {
+            if (spec.type == KeyType.CHAR || spec.type == KeyType.SHIFT || spec.type == KeyType.ACTION) {
+                applyKeyAppearance(view, spec, includeBackground = (spec.type == KeyType.SHIFT))
+            }
+        }
     }
 
     private fun resolveActionLabel(): String {
@@ -1156,10 +1428,25 @@ class ExearInputMethodService : InputMethodService() {
         }
     }
 
+    private fun tryAutoCorrectCurrentWord(): Boolean {
+        if (!prefs.autoCorrectEnabled || isSensitiveField) return false
+        val ic = currentInputConnection ?: return false
+        val before = ic.getTextBeforeCursor(40, 0)?.toString().orEmpty()
+        val currentWord = memoryEngine.extractCurrentWord(before)
+        if (currentWord.length < 2) return false
+        val corrected = ExearDictionary.autoCorrectOnCommit(currentWord) ?: return false
+        if (corrected == currentWord) return false
+        ic.deleteSurroundingText(currentWord.length, 0)
+        ic.commitText(corrected, 1)
+        return true
+    }
+
     private fun commitCharacter(raw: String) {
         val ic = currentInputConnection ?: return
         val profile = personalitiesManager.getActivePersonality()
+        lastSwipeAlternatives.clear()
         if (raw in listOf(".", ",", "!", "?", ";", ":")) {
+            tryAutoCorrectCurrentWord()
             val beforeWord = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
             memoryEngine.learnFromCommittedText(beforeWord, isSensitiveField, prefs.aiMemoryEnabled, profile.id, profile.learningEnabled)
         }
@@ -1177,6 +1464,7 @@ class ExearInputMethodService : InputMethodService() {
 
     private fun handleSpecialKey(spec: KeySpec) {
         val profile = personalitiesManager.getActivePersonality()
+        lastSwipeAlternatives.clear()
         when (spec.type) {
             KeyType.SHIFT -> {
                 val now = System.currentTimeMillis()
@@ -1196,6 +1484,7 @@ class ExearInputMethodService : InputMethodService() {
             }
             KeyType.SPACE -> {
                 val ic = currentInputConnection ?: return
+                tryAutoCorrectCurrentWord()
                 val before = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
                 memoryEngine.learnFromCommittedText(before, isSensitiveField, prefs.aiMemoryEnabled, profile.id, profile.learningEnabled)
                 val now = System.currentTimeMillis()
@@ -1218,6 +1507,7 @@ class ExearInputMethodService : InputMethodService() {
             }
             KeyType.ACTION -> {
                 val ic = currentInputConnection ?: return
+                tryAutoCorrectCurrentWord()
                 val before = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
                 memoryEngine.learnFromCommittedText(before, isSensitiveField, prefs.aiMemoryEnabled, profile.id, profile.learningEnabled)
                 val info = currentInputEditorInfo
@@ -1238,6 +1528,7 @@ class ExearInputMethodService : InputMethodService() {
 
     private fun performBackspace() {
         val ic = currentInputConnection ?: return
+        lastSwipeAlternatives.clear()
         val selected = ic.getSelectedText(0)
         if (!selected.isNullOrEmpty()) ic.commitText("", 1) else ic.deleteSurroundingText(1, 0)
         updateAutoCaps(currentInputEditorInfo)
@@ -1285,19 +1576,12 @@ class ExearInputMethodService : InputMethodService() {
 
     private fun provideFeedback() {
         if (prefs.vibrationEnabled) {
-            val ms = prefs.vibrationMs.toLong()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                vm?.defaultVibrator?.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
-            } else {
-                @Suppress("DEPRECATION")
-                val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-                vibrator?.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
-            }
+            cachedVibrator?.vibrate(
+                VibrationEffect.createOneShot(prefs.vibrationMs.toLong(), VibrationEffect.DEFAULT_AMPLITUDE)
+            )
         }
         if (prefs.soundEnabled) {
-            val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-            am?.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
+            cachedAudioManager?.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
         }
     }
 

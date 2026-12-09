@@ -59,6 +59,9 @@ object ExearBackupManager {
                     put("clipboardHistoryEnabled", prefs.clipboardHistoryEnabled)
                     put("strictOfflineMode", prefs.strictOfflineMode)
                     put("layoutHandMode", prefs.layoutHandMode)
+                    put("autoCorrectEnabled", prefs.autoCorrectEnabled)
+                    put("gestureTypingEnabled", prefs.gestureTypingEnabled)
+                    put("pinnedTools", prefs.pinnedTools.joinToString(","))
                 })
             }
 
@@ -147,6 +150,9 @@ object ExearBackupManager {
             prefs.clipboardHistoryEnabled = p.optBoolean("clipboardHistoryEnabled", prefs.clipboardHistoryEnabled)
             prefs.strictOfflineMode = p.optBoolean("strictOfflineMode", prefs.strictOfflineMode)
             prefs.layoutHandMode = p.optString("layoutHandMode", prefs.layoutHandMode)
+            prefs.autoCorrectEnabled = p.optBoolean("autoCorrectEnabled", prefs.autoCorrectEnabled)
+            prefs.gestureTypingEnabled = p.optBoolean("gestureTypingEnabled", prefs.gestureTypingEnabled)
+            p.optString("pinnedTools", "").takeIf { it.isNotBlank() }?.let { raw -> prefs.pinnedTools = raw.split(",").filter { it.isNotBlank() } }
             restoredParts.add("Preferencias")
         }
 

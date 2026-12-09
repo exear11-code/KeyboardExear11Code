@@ -63,6 +63,34 @@ class KeyboardPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_STRICT_OFFLINE, false)
         set(value) = prefs.edit().putBoolean(KEY_STRICT_OFFLINE, value).apply()
 
+    var autoCorrectEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_CORRECT, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_CORRECT, value).apply()
+
+    var gestureTypingEnabled: Boolean
+        get() = prefs.getBoolean(KEY_GESTURE_TYPING, true)
+        set(value) = prefs.edit().putBoolean(KEY_GESTURE_TYPING, value).apply()
+
+    var pinnedTools: List<String>
+        get() {
+            val raw = prefs.getString(KEY_PINNED_TOOLS, DEFAULT_PINNED_TOOLS) ?: DEFAULT_PINNED_TOOLS
+            return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        }
+        set(value) = prefs.edit().putString(KEY_PINNED_TOOLS, value.distinct().joinToString(",")).apply()
+
+    fun togglePinnedTool(toolId: String): Boolean {
+        val current = pinnedTools.toMutableList()
+        val added = if (current.contains(toolId)) {
+            current.remove(toolId)
+            false
+        } else {
+            current.add(toolId)
+            true
+        }
+        pinnedTools = current
+        return added
+    }
+
     var layoutHandMode: String
         get() = prefs.getString(KEY_HAND_MODE, HAND_NORMAL) ?: HAND_NORMAL
         set(value) = prefs.edit().putString(KEY_HAND_MODE, value).apply()
@@ -103,6 +131,10 @@ class KeyboardPrefs(context: Context) {
         private const val KEY_VOICE_DICTATION = "voice_dictation_enabled"
         private const val KEY_CLIPBOARD_HISTORY = "clipboard_history_enabled"
         private const val KEY_STRICT_OFFLINE = "strict_offline_mode"
+        private const val KEY_AUTO_CORRECT = "auto_correct_enabled"
+        private const val KEY_GESTURE_TYPING = "gesture_typing_enabled"
+        private const val KEY_PINNED_TOOLS = "pinned_tools_csv"
+        private const val DEFAULT_PINNED_TOOLS = "personality,mic,emoji,clipboard"
         private const val KEY_HAND_MODE = "layout_hand_mode"
         private const val KEY_THEME_JSON = "theme_config_json"
         private const val KEY_CUSTOM_BG_PATH = "custom_bg_image_path"

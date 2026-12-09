@@ -1,6 +1,7 @@
 package com.exear11code.keyboard.memory
 
 import android.content.Context
+import com.exear11code.keyboard.dictionary.ExearDictionary
 import com.exear11code.keyboard.personality.ContextProfile
 import com.exear11code.keyboard.personality.WritingPersonality
 
@@ -43,7 +44,7 @@ class ExearMemoryEngine(context: Context) {
         isMemoryEnabled: Boolean,
         profileId: String = "casual"
     ): List<SuggestionItem> {
-        if (!isMemoryEnabled || isSensitiveField) return emptyList()
+        if (isSensitiveField) return emptyList()
 
         val suggestions = mutableListOf<SuggestionItem>()
         val endsWithSpace = textBeforeCursor.isEmpty() || textBeforeCursor.last().isWhitespace()
@@ -51,31 +52,48 @@ class ExearMemoryEngine(context: Context) {
         if (!endsWithSpace) {
             val currentWord = extractCurrentWord(textBeforeCursor)
             if (currentWord.isNotEmpty() && !looksSensitiveOrNumeric(currentWord)) {
-                val abbr = db.findAbbreviation(currentWord)
-                if (abbr != null) {
-                    suggestions.add(
-                        SuggestionItem(
-                            displayText = "⚡ $abbr",
-                            insertText = abbr,
-                            replaceCurrentWord = true
-                        )
-                    )
-                }
-                val completions = db.getWordCompletions(currentWord, profileId, 3)
-                for (c in completions) {
-                    if (suggestions.size >= 3) break
-                    if (suggestions.none { it.insertText.equals(c, ignoreCase = true) }) {
+                if (isMemoryEnabled) {
+                    val abbr = db.findAbbreviation(currentWord)
+                    if (abbr != null) {
                         suggestions.add(
                             SuggestionItem(
-                                displayText = c,
-                                insertText = c,
+                                displayText = "⚡ $abbr",
+                                insertText = abbr,
+                                replaceCurrentWord = true
+                            )
+                        )
+                    }
+                    val completions = db.getWordCompletions(currentWord, profileId, 2)
+                    for (c in completions) {
+                        if (suggestions.size >= 3) break
+                        if (suggestions.none { it.insertText.equals(c, ignoreCase = true) }) {
+                            suggestions.add(
+                                SuggestionItem(
+                                    displayText = c,
+                                    insertText = c,
+                                    replaceCurrentWord = true
+                                )
+                            )
+                        }
+                    }
+                }
+                // Sugerencias de autocorrección y diccionario RAE + Argentino + Quechua
+                val dictMatches = ExearDictionary.suggestCorrections(currentWord, 3)
+                for (m in dictMatches) {
+                    if (suggestions.size >= 3) break
+                    if (suggestions.none { it.insertText.equals(m.word, ignoreCase = true) }) {
+                        val badge = if (m.score == 0) "✓ ${m.word}" else m.word
+                        suggestions.add(
+                            SuggestionItem(
+                                displayText = badge,
+                                insertText = m.word,
                                 replaceCurrentWord = true
                             )
                         )
                     }
                 }
             }
-        } else {
+        } else if (isMemoryEnabled) {
             val tokens = extractWordTokens(textBeforeCursor)
             val prevWord = tokens.lastOrNull()
             if (prevWord != null && !looksSensitiveOrNumeric(prevWord)) {

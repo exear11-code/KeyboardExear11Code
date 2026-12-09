@@ -68,7 +68,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Barra superior principal -->
+        <!-- Barra superior compacta con accesos fijados editables + botón de menú desplegable -->
         <LinearLayout
             android:id="@+id/keyboardToolbar"
             android:layout_width="match_parent"
@@ -86,70 +86,31 @@
                 android:ellipsize="end"
                 android:letterSpacing="0.04"
                 android:maxLines="1"
-                android:text="EXEAR11 · WIN11"
+                android:text="EXEAR11"
                 android:textColor="@color/kb_key_subtext"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/btnTopPersonality"
+            <LinearLayout
+                android:id="@+id/pinnedToolsContainer"
                 android:layout_width="wrap_content"
-                android:layout_height="24dp"
-                android:layout_marginEnd="4dp"
-                android:background="@drawable/bg_key_special_fluent"
-                android:gravity="center"
-                android:paddingHorizontal="7dp"
-                android:text="💬"
-                android:textSize="12sp" />
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
 
             <TextView
-                android:id="@+id/btnTopMic"
+                android:id="@+id/btnTopMenu"
                 android:layout_width="wrap_content"
                 android:layout_height="24dp"
+                android:layout_marginStart="4dp"
                 android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_key_special_fluent"
                 android:gravity="center"
-                android:paddingHorizontal="7dp"
-                android:text="🎙️"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/btnTopTheme"
-                android:layout_width="wrap_content"
-                android:layout_height="24dp"
-                android:layout_marginEnd="4dp"
-                android:background="@drawable/bg_key_special_fluent"
-                android:gravity="center"
-                android:paddingHorizontal="7dp"
-                android:text="WIN11"
+                android:paddingHorizontal="8dp"
+                android:text="☰"
                 android:textColor="@color/kb_key_text"
-                android:textSize="10sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btnTopLang"
-                android:layout_width="wrap_content"
-                android:layout_height="24dp"
-                android:layout_marginEnd="4dp"
-                android:background="@drawable/bg_key_special_fluent"
-                android:gravity="center"
-                android:paddingHorizontal="7dp"
-                android:text="ES-LA"
-                android:textColor="@color/kb_key_text"
-                android:textSize="10sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btnTopSettings"
-                android:layout_width="wrap_content"
-                android:layout_height="24dp"
-                android:layout_marginEnd="4dp"
-                android:background="@drawable/bg_key_special_fluent"
-                android:gravity="center"
-                android:paddingHorizontal="7dp"
-                android:text="⚙"
-                android:textColor="@color/kb_key_text"
-                android:textSize="12.5sp" />
 
             <TextView
                 android:id="@+id/btnTopHide"
@@ -164,73 +125,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Barra de herramientas integradas (Etapa 6) -->
-        <LinearLayout
-            android:id="@+id/toolsStrip"
-            android:layout_width="match_parent"
-            android:layout_height="30dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="6dp"
-            android:paddingTop="3dp">
-
-            <TextView
-                android:id="@+id/btnToolEmoji"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginHorizontal="2dp"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:text="😀 Emojis"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btnToolClipboard"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginHorizontal="2dp"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:text="📋 Editar"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btnToolCalc"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginHorizontal="2dp"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:text="🧮 Calc"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btnToolQuickAi"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginHorizontal="2dp"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:text="✨ Quick IA"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btnToolHandMode"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginHorizontal="2dp"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:text="📐 Mano"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- Barra de sugerencias EXEAR AI MEMORY -->
+        <!-- Barra de sugerencias y autocorrección (RAE + ARG + Quechua + Memoria) -->
         <LinearLayout
             android:id="@+id/suggestionBar"
             android:layout_width="match_parent"
@@ -274,7 +169,7 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- Panel dinámico de herramientas (Emojis, Portapapeles, Calc, Quick IA) -->
+        <!-- Panel desplegable de herramientas (Menú editable, Emojis, Portapapeles, Calc, Quick IA) -->
         <LinearLayout
             android:id="@+id/toolPanelContainer"
             android:layout_width="match_parent"
@@ -284,14 +179,25 @@
             android:paddingTop="6dp"
             android:visibility="gone" />
 
-        <!-- Contenedor dinámico de filas de teclas -->
-        <LinearLayout
-            android:id="@+id/rowsContainer"
+        <!-- Contenedor de teclas + capa de estela gestual -->
+        <com.exear11code.keyboard.ime.GestureKeyboardContainer
+            android:id="@+id/keyboardAreaFrame"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="4dp"
-            android:paddingTop="4dp" />
+            android:layout_height="wrap_content">
+
+            <LinearLayout
+                android:id="@+id/rowsContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="4dp"
+                android:paddingTop="4dp" />
+
+            <com.exear11code.keyboard.ime.SwipeTrailOverlayView
+                android:id="@+id/swipeTrailOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </com.exear11code.keyboard.ime.GestureKeyboardContainer>
 
     </LinearLayout>
 </FrameLayout>
