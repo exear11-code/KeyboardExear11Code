@@ -85,21 +85,21 @@
                     android:layout_marginTop="4dp">
 
                     <RadioButton
-                        android:id="@+id/rbGemma2_2b"
+                        android:id="@+id/rbGemma22b"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Gemma 2 (2B) — Recomendado para español"
                         android:textColor="@color/text_primary" />
 
                     <RadioButton
-                        android:id="@+id/rbQwen25_15b"
+                        android:id="@+id/rbQwen2515b"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Qwen 2.5 (1.5B) — Equilibrado y rápido"
                         android:textColor="@color/text_primary" />
 
                     <RadioButton
-                        android:id="@+id/rbQwen25_05b"
+                        android:id="@+id/rbQwen2505b"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Qwen 2.5 (0.5B) — Ultra liviano"

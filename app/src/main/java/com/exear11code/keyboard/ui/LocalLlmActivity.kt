@@ -48,9 +48,9 @@ class LocalLlmActivity : AppCompatActivity() {
         binding.swLocalLlmEnabled.isChecked = prefs.localLlmEnabled
 
         when (LocalLlmFamily.fromId(prefs.localLlmFamily)) {
-            LocalLlmFamily.GEMMA_2_2B -> binding.rbGemma2_2b.isChecked = true
-            LocalLlmFamily.QWEN_25_15B -> binding.rbQwen25_15b.isChecked = true
-            LocalLlmFamily.QWEN_25_05B -> binding.rbQwen25_05b.isChecked = true
+            LocalLlmFamily.GEMMA_2_2B -> binding.rbGemma22b.isChecked = true
+            LocalLlmFamily.QWEN_25_15B -> binding.rbQwen2515b.isChecked = true
+            LocalLlmFamily.QWEN_25_05B -> binding.rbQwen2505b.isChecked = true
         }
 
         if (prefs.localLlmBackend == "GPU") {
@@ -69,8 +69,8 @@ class LocalLlmActivity : AppCompatActivity() {
 
         binding.rgLocalLlmFamily.setOnCheckedChangeListener { _, checkedId ->
             prefs.localLlmFamily = when (checkedId) {
-                R.id.rbQwen25_15b -> LocalLlmFamily.QWEN_25_15B.id
-                R.id.rbQwen25_05b -> LocalLlmFamily.QWEN_25_05B.id
+                R.id.rbQwen2515b -> LocalLlmFamily.QWEN_25_15B.id
+                R.id.rbQwen2505b -> LocalLlmFamily.QWEN_25_05B.id
                 else -> LocalLlmFamily.GEMMA_2_2B.id
             }
         }
