@@ -1683,7 +1683,7 @@ class ExearInputMethodService : InputMethodService() {
             background = ThemeDrawableFactory.buildKeyDrawable(
                 this@ExearInputMethodService,
                 activeTheme,
-                activeTheme.panelBgColor,
+                android.graphics.Color.parseColor("#181A20"),
                 activeTheme.specialKeyColor
             )
             setPadding(dpToPx(14f), dpToPx(10f), dpToPx(14f), dpToPx(10f))
@@ -1696,7 +1696,7 @@ class ExearInputMethodService : InputMethodService() {
         }
         val message = TextView(this).apply {
             text = "Se restauró «$original» (corregido antes a «$corrected»)."
-            setTextColor(activeTheme.hintTextColor)
+            setTextColor(android.graphics.Color.parseColor("#B8C0CC"))
             textSize = 12f
             setPadding(0, dpToPx(3f), 0, dpToPx(8f))
         }
@@ -1712,8 +1712,8 @@ class ExearInputMethodService : InputMethodService() {
             background = ThemeDrawableFactory.buildKeyDrawable(
                 this@ExearInputMethodService,
                 activeTheme,
-                activeTheme.accentColor,
-                activeTheme.accentColor
+                android.graphics.Color.parseColor("#2563EB"),
+                android.graphics.Color.parseColor("#2563EB")
             )
             setPadding(dpToPx(10f), dpToPx(6f), dpToPx(10f), dpToPx(6f))
             setOnClickListener {
