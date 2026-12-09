@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-apk:
-    name: Build Android APK (Etapa 7.6)
+    name: Build Android APK (Etapa 8 - Definitiva)
     runs-on: ubuntu-latest
 
     steps:
@@ -25,17 +25,17 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Compilar APK firmada (actualizable sobre Etapa 7)
-        run: gradle assembleRelease --no-daemon
+      - name: Ejecutar pruebas unitarias y compilar APK definitiva
+        run: gradle testReleaseUnitTest assembleRelease --no-daemon
 
-      - name: Renombrar APK de salida
+      - name: Renombrar APK definitiva
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/KeyboardExear11Code-Etapa76.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/KeyboardExear11Code-v2.0-Final.apk
 
-      - name: Subir APK como artefacto descargable
+      - name: Subir APK definitiva como artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: KeyboardExear11Code-Etapa76-APK
-          path: dist/KeyboardExear11Code-Etapa76.apk
-          retention-days: 30
+          name: KeyboardExear11Code-Final-APK
+          path: dist/KeyboardExear11Code-v2.0-Final.apk
+          retention-days: 90
