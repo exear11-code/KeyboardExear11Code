@@ -3,4 +3,7 @@
     <cache-path
         name="exear_stickers"
         path="stickers/" />
+    <cache-path
+        name="clipboard_images"
+        path="clipboard_images/" />
 </paths>

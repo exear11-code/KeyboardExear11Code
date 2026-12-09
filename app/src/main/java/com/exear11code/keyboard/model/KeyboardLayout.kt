@@ -63,9 +63,9 @@ object KeyboardLayoutProvider {
                 listOf(
                     KeySpec("?123", KeyType.MODE_SYMBOLS, 1.4f),
                     charKey(",", 0.9f),
-                    KeySpec("Keyboard exear11-code", KeyType.SPACE, 4.4f),
+                    KeySpec("EXEAR11", KeyType.SPACE, 4.2f),
                     charKey(".", 0.9f),
-                    KeySpec("↵", KeyType.ACTION, 1.6f)
+                    KeySpec("↵", KeyType.ACTION, 1.8f)
                 )
             )
 
@@ -79,9 +79,9 @@ object KeyboardLayoutProvider {
                 listOf(
                     KeySpec("?123", KeyType.MODE_SYMBOLS, 1.4f),
                     charKey(",", 0.9f),
-                    KeySpec("Keyboard exear11-code", KeyType.SPACE, 4.4f),
+                    KeySpec("EXEAR11", KeyType.SPACE, 4.2f),
                     charKey(".", 0.9f),
-                    KeySpec("↵", KeyType.ACTION, 1.6f)
+                    KeySpec("↵", KeyType.ACTION, 1.8f)
                 )
             )
 
@@ -96,7 +96,7 @@ object KeyboardLayoutProvider {
                     charKey(",", 0.9f),
                     KeySpec("Espacio", KeyType.SPACE, 4.4f),
                     charKey(".", 0.9f),
-                    KeySpec("↵", KeyType.ACTION, 1.6f)
+                    KeySpec("↵", KeyType.ACTION, 1.8f)
                 )
             )
 
@@ -111,7 +111,7 @@ object KeyboardLayoutProvider {
                     charKey("¿", 0.9f),
                     KeySpec("Espacio", KeyType.SPACE, 4.4f),
                     charKey("¡", 0.9f),
-                    KeySpec("↵", KeyType.ACTION, 1.6f)
+                    KeySpec("↵", KeyType.ACTION, 1.8f)
                 )
             )
         }

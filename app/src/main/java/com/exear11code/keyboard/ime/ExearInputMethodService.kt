@@ -64,6 +64,15 @@ import com.exear11code.keyboard.tools.PuteadaLang
 import com.exear11code.keyboard.ui.StickerAudioStudioActivity
 import com.exear11code.keyboard.ui.MainActivity
 import com.exear11code.keyboard.ui.VoicePermissionActivity
+import android.content.ClipDescription
+import android.net.Uri
+import android.provider.MediaStore
+import android.text.TextUtils
+import android.widget.HorizontalScrollView
+import androidx.core.content.FileProvider
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -177,7 +186,16 @@ class ExearInputMethodService : InputMethodService() {
         if (isSensitiveField || !prefs.clipboardHistoryEnabled) return@OnPrimaryClipChangedListener
         val clip = clipboardManager.primaryClip ?: return@OnPrimaryClipChangedListener
         if (clip.itemCount > 0) {
-            val txt = clip.getItemAt(0).coerceToText(this)?.toString().orEmpty()
+            val item = clip.getItemAt(0)
+            val uri = item.uri
+            val mime = uri?.let { contentResolver.getType(it) }.orEmpty()
+            if (uri != null && (mime.startsWith("image/") || clip.description.hasMimeType("image/*"))) {
+                clipboardStore.saveImageFromUri(uri)
+                if (activePanel == ActiveToolPanel.CLIPBOARD_EDIT) {
+                    renderToolPanel()
+                }
+            }
+            val txt = item.coerceToText(this)?.toString().orEmpty()
             if (txt.isNotBlank()) {
                 clipboardStore.addClip(txt)
                 if (activePanel == ActiveToolPanel.CLIPBOARD_EDIT) {
@@ -485,6 +503,23 @@ class ExearInputMethodService : InputMethodService() {
             "calc" -> toggleToolPanel(ActiveToolPanel.CALCULATOR)
             "quick_ai" -> toggleToolPanel(ActiveToolPanel.QUICK_AI)
             "hand" -> cycleHandMode()
+            "floating" -> {
+                prefs.floatingModeEnabled = !prefs.floatingModeEnabled
+                isResizeOverlayVisible = false
+                activePanel = ActiveToolPanel.NONE
+                renderToolPanel()
+                applyFloatingLayout()
+                renderKeyboard()
+            }
+            "resize" -> {
+                if (!prefs.floatingModeEnabled) {
+                    prefs.floatingModeEnabled = true
+                }
+                isResizeOverlayVisible = !isResizeOverlayVisible
+                activePanel = ActiveToolPanel.NONE
+                renderToolPanel()
+                applyFloatingLayout()
+            }
             "puteada" -> toggleToolPanel(ActiveToolPanel.PUTEADA)
             "stickers" -> {
                 activePanel = ActiveToolPanel.NONE
@@ -816,6 +851,82 @@ class ExearInputMethodService : InputMethodService() {
             navRow.addView(btn)
         }
         toolPanelContainer.addView(navRow)
+
+        // Fila de imágenes y capturas recientes del portapapeles
+        val imagePaths = LinkedHashSet<String>()
+        imagePaths.addAll(clipboardStore.getImageClips())
+        if (prefs.clipboardSaveScreenshotsEnabled) {
+            imagePaths.addAll(queryRecentScreenshots(6))
+        }
+        val imgRowScroll = HorizontalScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dpToPx(6f) }
+            isHorizontalScrollBarEnabled = false
+        }
+        val imgRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        if (imagePaths.isEmpty()) {
+            val btnScan = TextView(this).apply {
+                text = "📷 Adjuntar captura / imagen"
+                textSize = 11.5f
+                setTextColor(activeTheme.keyTextColor)
+                setPadding(dpToPx(10f), dpToPx(6f), dpToPx(10f), dpToPx(6f))
+                background = ThemeDrawableFactory.buildKeyDrawable(
+                    this@ExearInputMethodService,
+                    activeTheme,
+                    activeTheme.specialKeyColor,
+                    activeTheme.keyPressedColor
+                )
+                setOnClickListener {
+                    provideFeedback()
+                    if (!hasImageReadPermission()) {
+                        Toast.makeText(
+                            this@ExearInputMethodService,
+                            "Habilitá el permiso de Fotos/Imágenes en Ajustes de la app.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.fromParts("package", packageName, null)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        })
+                    } else {
+                        renderToolPanel()
+                    }
+                }
+            }
+            imgRow.addView(btnScan)
+        } else {
+            for (path in imagePaths.take(8)) {
+                val f = File(path)
+                if (!f.exists()) continue
+                val thumb = ImageView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(dpToPx(56f), dpToPx(56f)).apply {
+                        marginEnd = dpToPx(6f)
+                    }
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = ThemeDrawableFactory.buildKeyDrawable(
+                        this@ExearInputMethodService,
+                        activeTheme,
+                        activeTheme.specialKeyColor,
+                        activeTheme.keyPressedColor
+                    )
+                    setPadding(dpToPx(2f), dpToPx(2f), dpToPx(2f), dpToPx(2f))
+                    val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                    setImageBitmap(BitmapFactory.decodeFile(path, opts))
+                    setOnClickListener {
+                        provideFeedback()
+                        commitImageFile(f)
+                    }
+                }
+                imgRow.addView(thumb)
+            }
+        }
+        imgRowScroll.addView(imgRow)
+        toolPanelContainer.addView(imgRowScroll)
 
         val scroll = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(155f))
@@ -1421,6 +1532,10 @@ class ExearInputMethodService : InputMethodService() {
                         setMargins(gapPx, gapPx, gapPx, gapPx)
                     }
                     gravity = Gravity.CENTER
+                    minWidth = 0
+                    minimumWidth = 0
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
                     isAllCaps = false
                     includeFontPadding = false
                     this.typeface = typeface
@@ -1429,7 +1544,7 @@ class ExearInputMethodService : InputMethodService() {
                         when (spec.type) {
                             KeyType.CHAR -> activeTheme.keyTextSizeSp
                             KeyType.SPACE -> 12f
-                            KeyType.ACTION -> 14f
+                            KeyType.ACTION -> 18f
                             else -> (activeTheme.keyTextSizeSp - 2.5f).coerceAtLeast(12f)
                         }
                     )
@@ -1929,6 +2044,8 @@ class ExearInputMethodService : InputMethodService() {
     private fun dpToPx(dp: Int): Int = dpToPx(dp.toFloat())
     private fun dpToPx(dp: Float): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, resources.displayMetrics).toInt()
 
+    override fun onEvaluateFullscreenMode(): Boolean = false
+
     override fun onComputeInsets(outInsets: Insets) {
         super.onComputeInsets(outInsets)
         if (!prefs.floatingModeEnabled || !::keyboardRoot.isInitialized || keyboardRoot.width == 0) {
@@ -1977,31 +2094,40 @@ class ExearInputMethodService : InputMethodService() {
         val dragListener = object : View.OnTouchListener {
             var startRawX = 0f
             var startRawY = 0f
-            var startTransX = 0f
-            var startTransY = 0f
+            var startLeft = 0
+            var startBottom = 0
             override fun onTouch(v: View?, event: MotionEvent): Boolean {
+                val lp = keyboardRoot.layoutParams as? FrameLayout.LayoutParams ?: return false
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
                         startRawX = event.rawX
                         startRawY = event.rawY
-                        startTransX = keyboardRoot.translationX
-                        startTransY = keyboardRoot.translationY
+                        startLeft = lp.leftMargin
+                        startBottom = lp.bottomMargin
                         return true
                     }
                     MotionEvent.ACTION_MOVE -> {
                         val screenW = resources.displayMetrics.widthPixels
-                        val maxX = (screenW - keyboardRoot.width).coerceAtLeast(0).toFloat()
-                        val newX = (startTransX + (event.rawX - startRawX)).coerceIn(0f, maxX)
-                        val newY = (startTransY + (event.rawY - startRawY)).coerceIn(-dpToPx(360).toFloat(), 0f)
-                        keyboardRoot.translationX = newX
-                        keyboardRoot.translationY = newY
-                        floatingResizeOverlay.translationX = newX
-                        floatingResizeOverlay.translationY = newY
+                        val screenH = resources.displayMetrics.heightPixels
+                        val maxLeft = (screenW - keyboardRoot.width).coerceAtLeast(0)
+                        val maxBottom = (screenH - keyboardRoot.height - dpToPx(40)).coerceAtLeast(0)
+                        val newLeft = (startLeft + (event.rawX - startRawX).toInt()).coerceIn(0, maxLeft)
+                        val newBottom = (startBottom - (event.rawY - startRawY).toInt()).coerceIn(0, maxBottom)
+                        lp.leftMargin = newLeft
+                        lp.bottomMargin = newBottom
+                        keyboardRoot.layoutParams = lp
+
+                        val olp = floatingResizeOverlay.layoutParams as? FrameLayout.LayoutParams
+                        if (olp != null) {
+                            olp.leftMargin = newLeft
+                            olp.bottomMargin = newBottom
+                            floatingResizeOverlay.layoutParams = olp
+                        }
                         return true
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        prefs.floatingX = keyboardRoot.translationX.toInt()
-                        prefs.floatingY = keyboardRoot.translationY.toInt()
+                        prefs.floatingX = lp.leftMargin
+                        prefs.floatingY = lp.bottomMargin
                         return true
                     }
                 }
@@ -2047,26 +2173,44 @@ class ExearInputMethodService : InputMethodService() {
     }
 
     private fun applyFloatingLayout() {
-        if (!::keyboardRoot.isInitialized) return
+        if (!::keyboardRoot.isInitialized || !::keyboardFrame.isInitialized) return
         val screenW = resources.displayMetrics.widthPixels
+        val screenH = resources.displayMetrics.heightPixels
+        val frameLp = keyboardFrame.layoutParams
+        keyboardFrame.clipChildren = false
+        keyboardFrame.clipToPadding = false
+
         if (prefs.floatingModeEnabled) {
+            if (frameLp != null) {
+                frameLp.height = (screenH * 0.78f).toInt()
+                keyboardFrame.layoutParams = frameLp
+            }
             val targetW = dpToPx(prefs.floatingWidthDp).coerceAtMost(screenW - dpToPx(16))
-            val lp = keyboardRoot.layoutParams
-            lp.width = targetW
-            keyboardRoot.layoutParams = lp
+            val leftPos = if (prefs.floatingX < 0) ((screenW - targetW) / 2).coerceAtLeast(0)
+            else prefs.floatingX.coerceIn(0, (screenW - targetW).coerceAtLeast(0))
+            val bottomPos = prefs.floatingY.coerceIn(0, (screenH / 2).coerceAtLeast(0))
 
-            val overlayLp = floatingResizeOverlay.layoutParams
+            val rootLp = (keyboardRoot.layoutParams as? FrameLayout.LayoutParams)
+                ?: FrameLayout.LayoutParams(targetW, ViewGroup.LayoutParams.WRAP_CONTENT)
+            rootLp.width = targetW
+            rootLp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            rootLp.gravity = Gravity.BOTTOM or Gravity.START
+            rootLp.leftMargin = leftPos
+            rootLp.bottomMargin = bottomPos
+            keyboardRoot.layoutParams = rootLp
+            keyboardRoot.translationX = 0f
+            keyboardRoot.translationY = 0f
+
+            val overlayLp = (floatingResizeOverlay.layoutParams as? FrameLayout.LayoutParams)
+                ?: FrameLayout.LayoutParams(targetW, ViewGroup.LayoutParams.WRAP_CONTENT)
             overlayLp.width = targetW
-            overlayLp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            overlayLp.height = keyboardRoot.height.takeIf { it > 0 } ?: dpToPx(290)
+            overlayLp.gravity = Gravity.BOTTOM or Gravity.START
+            overlayLp.leftMargin = leftPos
+            overlayLp.bottomMargin = bottomPos
             floatingResizeOverlay.layoutParams = overlayLp
-
-            val xPos = if (prefs.floatingX < 0) ((screenW - targetW) / 2f).coerceAtLeast(0f)
-            else prefs.floatingX.toFloat().coerceIn(0f, (screenW - targetW).coerceAtLeast(0).toFloat())
-            val yPos = prefs.floatingY.toFloat().coerceIn(-dpToPx(360).toFloat(), 0f)
-            keyboardRoot.translationX = xPos
-            keyboardRoot.translationY = yPos
-            floatingResizeOverlay.translationX = xPos
-            floatingResizeOverlay.translationY = yPos
+            floatingResizeOverlay.translationX = 0f
+            floatingResizeOverlay.translationY = 0f
 
             val shape = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.parseColor("#14171F"))
@@ -2078,15 +2222,85 @@ class ExearInputMethodService : InputMethodService() {
             floatingBottomBar.visibility = View.VISIBLE
             floatingResizeOverlay.visibility = if (isResizeOverlayVisible) View.VISIBLE else View.GONE
         } else {
-            val lp = keyboardRoot.layoutParams
-            lp.width = ViewGroup.LayoutParams.MATCH_PARENT
-            keyboardRoot.layoutParams = lp
+            if (frameLp != null) {
+                frameLp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                keyboardFrame.layoutParams = frameLp
+            }
+            val rootLp = (keyboardRoot.layoutParams as? FrameLayout.LayoutParams)
+                ?: FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            rootLp.width = ViewGroup.LayoutParams.MATCH_PARENT
+            rootLp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            rootLp.gravity = Gravity.BOTTOM
+            rootLp.leftMargin = 0
+            rootLp.bottomMargin = 0
+            keyboardRoot.layoutParams = rootLp
             keyboardRoot.translationX = 0f
             keyboardRoot.translationY = 0f
             keyboardRoot.setBackgroundColor(Color.TRANSPARENT)
             floatingBottomBar.visibility = View.GONE
             floatingResizeOverlay.visibility = View.GONE
             isResizeOverlayVisible = false
+        }
+    }
+
+    private fun hasImageReadPermission(): Boolean {
+        val perm = if (Build.VERSION.SDK_INT >= 33) {
+            android.Manifest.permission.READ_MEDIA_IMAGES
+        } else {
+            android.Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        return ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun queryRecentScreenshots(limit: Int): List<String> {
+        if (!hasImageReadPermission()) return emptyList()
+        val result = ArrayList<String>(limit)
+        try {
+            val projection = arrayOf(MediaStore.Images.Media.DATA)
+            val sort = "${MediaStore.Images.Media.DATE_ADDED} DESC"
+            contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                null,
+                null,
+                sort
+            )?.use { cursor ->
+                val dataIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
+                while (cursor.moveToNext() && result.size < limit) {
+                    val path = cursor.getString(dataIdx) ?: continue
+                    if (File(path).exists()) result.add(path)
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return result
+    }
+
+    private fun commitImageFile(file: File) {
+        val ic = currentInputConnection ?: return
+        val info = currentInputEditorInfo ?: return
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val mimeTypes = EditorInfoCompat.getContentMimeTypes(info)
+        val supportsImage = mimeTypes.any {
+            ClipDescription.compareMimeTypes(it, "image/png") ||
+                ClipDescription.compareMimeTypes(it, "image/jpeg") ||
+                ClipDescription.compareMimeTypes(it, "image/*")
+        }
+        if (!supportsImage) {
+            Toast.makeText(this, "Esta app no admite adjuntar imágenes directo desde el teclado.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val desc = ClipDescription("Imagen de portapapeles EXEAR11", arrayOf("image/png"))
+        val contentInfo = InputContentInfoCompat(uri, desc, null)
+        val ok = InputConnectionCompat.commitContent(
+            ic,
+            info,
+            contentInfo,
+            InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,
+            null
+        )
+        if (!ok) {
+            Toast.makeText(this, "No se pudo adjuntar la imagen en este campo.", Toast.LENGTH_SHORT).show()
         }
     }
 
